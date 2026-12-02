@@ -1,0 +1,21 @@
+# Absolute free energies (Hartree) from the QM output; separated fragments
+# are given as lists and summed.  Plotted relative to "R" in kcal/mol.
+energy:
+  input_unit: hartree
+  unit: kcal/mol
+  reference: R
+style:
+  connector: smooth
+  energy_position: above
+  name_position: below
+pathways:
+  - name: Cat
+    points:
+      - {name: R,    G: [-1234.567890, -76.432100]}
+      - {name: TS1,  G: -1310.966540, ts: true, label: "TS$_1$"}
+      - {name: INT1, G: -1311.012345, label: "INT$_1$"}
+      - {name: TS2,  G: -1310.975000, ts: true, label: "TS$_2$"}
+      - {name: P,    G: [-1250.100000, -60.930000]}
+annotations:
+  - {type: barrier, pathway: 0, from: INT1, to: TS2}
+  - {type: barrier, pathway: 0, from: R, to: P, side: right}
