@@ -1,0 +1,26 @@
+# Two competing pathways sharing the reactant; several levels nearly
+# coincide, which exercises the automatic label placement.
+figure:
+  size: [7.0, 4.2]
+style:
+  connector: dashed
+  ts_marker: "‡"
+energy:
+  unit: kcal/mol
+pathways:
+  - name: "Pathway A (concerted)"
+    points:
+      - {name: "1 + 2", G: 0.0}
+      - {name: "TS1", G: 24.6, ts: true}
+      - {name: "Int-A", G: 5.1}
+      - {name: "TS2-A", G: 18.3, ts: true}
+      - {name: "P", G: -14.2}
+  - name: "Pathway B (stepwise)"
+    points:
+      - {name: "1 + 2", G: 0.0}
+      - {name: "TS1-B", G: 22.9, ts: true}
+      - {name: "Int-B", G: 3.7}
+      - {name: "TS2-B", G: 19.0, ts: true}
+      - {name: "P'", G: -9.8}
+annotations:
+  - {type: barrier, pathway: 1, from: "1 + 2", to: "TS1-B", side: left, x: 0.65}

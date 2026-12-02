@@ -1,0 +1,63 @@
+# plotmech profile template -- every section except `pathways` is optional.
+# Render:  plotmech render profile.yaml -f pdf,svg,png
+# Live:    plotmech watch profile.yaml      (re-renders on every save)
+
+figure:
+  size: [7.0, 4.5]          # inches (journal single column ~3.3, double ~7.0)
+  font_family: DejaVu Sans  # e.g. Arial, Helvetica
+  font_size: 10
+  usetex: false             # true: typeset all text with LaTeX (needs a TeX install)
+  dpi: 300                  # for PNG output
+
+axes:
+  ylabel: null              # null -> "ΔG / kcal mol⁻¹"
+  xlabel: Reaction coordinate
+  ylim: null                # e.g. [-30, 30]; null = automatic (fits all labels)
+  spines: [left]
+  zero_line: true
+
+style:
+  bar_width: 0.55
+  bar_linewidth: 2.5
+  connector: dashed         # dashed | solid | dotted | smooth | none
+  curve: false              # true: one smooth curve through the points, no bars
+  energy_format: "{:.1f}"
+  energy_position: above    # above | below
+  name_position: below      # above | below
+  ts_marker: null           # e.g. "‡"
+  avoid_overlaps: true
+
+energy:
+  input_unit: kcal/mol      # kcal/mol | kJ/mol | eV | hartree
+  unit: kcal/mol            # plotted unit
+  reference: null           # name of the zero point (required for hartree)
+
+legend:
+  show: null                # null -> automatic (shown for >1 named pathway)
+  loc: best
+
+pathways:
+  - name: Pathway A
+    color: null             # null -> colour-blind-safe palette
+    points:                 # x defaults to the position in the list
+      - {name: R,    G: 0.0}
+      - {name: TS1,  G: 21.3, ts: true}
+      - {name: INT1, G: -4.8}
+      - {name: TS2,  G: 15.2, ts: true}
+      - {name: P,    G: -12.6}
+    # Per-point options:
+    #   x: 2.5                       explicit horizontal position
+    #   label: "TS$_{1}$"            displayed name (mathtext allowed)
+    #   energy_label: "21.3 (18.0)"  displayed energy text
+    #   name_position: above         fix the side (not moved by the solver)
+    #   offset: {name: [0, -4], energy: [6, 0]}   manual nudge in points
+    #   image: {file: ts1.png, zoom: 0.2, offset: [0, 50]}
+    #   connect: false               no connector to the next point
+    #   show_energy: false / show_name: false
+
+annotations:
+  - {type: barrier, pathway: 0, from: R, to: TS1}       # ΔG‡ arrow
+  # - {type: text, x: 2, y: 25, text: "rate-determining", box: true}
+  # - {type: arrow, from: [1, 25], to: [1, 22], text: ""}
+  # - {type: image, file: catalyst.png, x: 0, y: 20, zoom: 0.3}
+  # - {type: hline, y: 10, style: dotted}
