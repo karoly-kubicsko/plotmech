@@ -16,15 +16,18 @@ DEFAULTS: dict[str, Any] = {
     "figure": {
         "size": [7.0, 4.5],          # inches
         "dpi": 300,                  # raster outputs only
-        "font_family": "DejaVu Sans",
+        "font_family": "Computer Modern",  # LaTeX default; any installed font if usetex is false
         "font_size": 10,
-        "usetex": False,             # True -> labels typeset by LaTeX
-        "latex_preamble": r"\usepackage{amsmath}\usepackage{chemformula}",
+        "usetex": "auto",            # true: LaTeX typesetting; "auto": LaTeX if installed,
+                                     # otherwise matplotlib's Computer Modern (mathtext "cm")
+        "latex_preamble": r"\usepackage{amsmath}",
         "title": None,
         "transparent": False,
     },
     "axes": {
         "ylabel": None,              # None -> derived from the energy unit
+        "label_fontsize": None,      # axis-label size (None: figure.font_size)
+        "tick_fontsize": None,       # tick-label size (None: figure.font_size)
         "xlabel": "Reaction coordinate",
         "ylim": None,                # [min, max] or None (automatic)
         "yticks": None,              # list or None (automatic)
@@ -36,6 +39,7 @@ DEFAULTS: dict[str, Any] = {
     "style": {
         "bar_width": 0.55,           # in x units (one step = 1)
         "bar_linewidth": 2.5,
+        "bar_capstyle": "butt",      # butt | round
         "connector": "dashed",       # dashed | solid | dotted | smooth | none
         "connector_linewidth": 1.0,
         "curve": False,              # True: one smooth curve through the points, no bars

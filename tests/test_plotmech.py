@@ -93,3 +93,25 @@ def test_cli(tmp_path):
     assert main(["table", str(f)]) == 0
     assert main(["template", str(tmp_path / "t.yaml")]) == 0
     assert main(["render", str(tmp_path / "t.yaml")]) == 0
+
+
+@pytest.mark.parametrize("ext", ["ods", "xlsx", "numbers"])
+def test_spreadsheet_formats(ext):
+    from pathlib import Path
+    from plotmech.spreadsheet import read_spreadsheet
+    f = Path(__file__).parent.parent / "examples" / f"mech_edit2.{ext}"
+    pws = read_spreadsheet(f)
+    assert [p["name"] for p in pws] == ["mechA", "mechB", "mechC"]
+    assert [p["color"] for p in pws] == ["red", "blue", "green"]
+    assert [pt["name"] for pt in pws[2]["points"]] == ["I", "J", "K", "L"]
+    assert pws[0]["points"][3]["G"] == pytest.approx(-13.5)
+
+
+def test_plotMech_script(tmp_path):
+    import importlib.util, pathlib
+    root = pathlib.Path(__file__).parent.parent
+    spec = importlib.util.spec_from_file_location("plotMech", root / "plotMech.py")
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    out = tmp_path / "m.pdf"
+    assert mod.main([str(root / "examples" / "mech_edit2.ods"), "-o", str(out)]) == 0
+    assert out.exists()

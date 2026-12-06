@@ -82,6 +82,10 @@ class LabelLayout:
     def _place(self, block: Block, renderer):
         sign = 1.0 if block.side == "above" else -1.0
         cum = self.pad + block.push
+        # reading order is always name over value: outward from the bar that is
+        # [energy, name] above the bar and [name, energy] below it
+        rank = {"energy": 0, "name": 1} if sign > 0 else {"name": 0, "energy": 1}
+        block.labels.sort(key=lambda lab: rank.get(lab.kind, 2))
         for lab in block.labels:
             lab.artist.set_va("bottom" if sign > 0 else "top")
             lab.artist.xyann = (lab.nudge[0], sign * cum + lab.nudge[1])

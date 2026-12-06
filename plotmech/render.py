@@ -14,6 +14,32 @@ from .config import UNIT_LABEL, ProfileError
 from .energies import Point, compute_points
 from .layout import Label, LabelLayout
 
+# Named colours of the group's utility.Nice() palette (usable as `color: red` etc.)
+NAMED_COLORS = {"black": "#000000", "blue": "#007399", "Nblue": "#193198", "red": "#cc0000",
+                "yellow": "#ffbf00", "green": "#009933", "gray1": "#BDBDBD", "gray2": "#969696",
+                "gray3": "#737373", "gray4": "#525252", "gray5": "#252525"}
+
+
+_LATEX_OK = None
+
+
+def latex_available() -> bool:
+    """True if matplotlib can typeset text with the installed LaTeX (checked once)."""
+    global _LATEX_OK
+    if _LATEX_OK is None:
+        import shutil
+        _LATEX_OK = False
+        if shutil.which("latex") and (shutil.which("dvipng") or shutil.which("gs")):
+            try:
+                from matplotlib.texmanager import TexManager
+                with plt.rc_context({"text.usetex": True}):
+                    TexManager.get_text_width_height_descent(r"$\Delta G$ (5.0)", 10)
+                _LATEX_OK = True
+            except Exception:
+                pass
+    return _LATEX_OK
+
+
 # Okabe-Ito colour-blind-safe palette
 PALETTE = ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#000000"]
 LINESTYLES = {"dashed": (0, (4, 2.5)), "dotted": (0, (1, 1.8)), "solid": "-"}
@@ -35,6 +61,8 @@ class ProfilePlot:
         self.base_dir = Path(cfg.get("_base_dir", "."))
         self.fig = None
         self.ax = None
+        u = cfg["figure"]["usetex"]
+        self.usetex = latex_available() if u == "auto" else bool(u)
 
     # ------------------------------------------------------------------ helpers
     @property
@@ -43,11 +71,15 @@ class ProfilePlot:
 
     def _rc(self) -> dict:
         f = self.cfg["figure"]
+        cm = f["font_family"] in ("Computer Modern", "cm", "CMU Serif")
         rc = {
-            "font.family": "sans-serif" if not f["usetex"] else "serif",
-            "font.sans-serif": [f["font_family"], "DejaVu Sans", "Arial"],
+            "font.family": "serif" if (cm or self.usetex) else "sans-serif",
+            "font.serif": (["cmr10", "CMU Serif", "DejaVu Serif"] if cm else [f["font_family"], "DejaVu Serif"]),
+            "font.sans-serif": [f["font_family"], "DejaVu Sans"],
             "font.size": f["font_size"],
-            "mathtext.default": "regular",
+            "mathtext.fontset": "cm" if cm else "dejavuserif",
+            "axes.formatter.use_mathtext": True,
+            "axes.unicode_minus": True,
             "axes.linewidth": 0.8,
             "xtick.direction": "out",
             "ytick.direction": "out",
@@ -55,7 +87,7 @@ class ProfilePlot:
             "pdf.fonttype": 42,          # embed TrueType: text stays editable/searchable
             "ps.fonttype": 42,
         }
-        if f["usetex"]:
+        if self.usetex:
             rc["text.usetex"] = True
             rc["text.latex.preamble"] = f["latex_preamble"]
         return rc
@@ -63,14 +95,14 @@ class ProfilePlot:
     def _color(self, i: int) -> str:
         pw = self.cfg["pathways"][i]
         if pw["color"]:
-            return pw["color"]
+            return NAMED_COLORS.get(pw["color"], pw["color"])
         if len(self.cfg["pathways"]) == 1:
             return "black"
         return PALETTE[i % len(PALETTE)]
 
     def _format_energy(self, value: float) -> str:
         txt = self.st["energy_format"].format(value)
-        if self.cfg["figure"]["usetex"]:
+        if self.usetex:
             txt = f"${txt}$"
         else:
             txt = txt.replace("-", "−")
@@ -125,7 +157,7 @@ class ProfilePlot:
                     if p.spec.get("bar", True):
                         c = p.spec.get("color", color)
                         ax.plot([p.x - w / 2, p.x + w / 2], [p.G, p.G], color=c, lw=lw_bar,
-                                solid_capstyle="butt", zorder=z + 1)
+                                solid_capstyle=st["bar_capstyle"], zorder=z + 1)
                 if conn != "none":
                     for a, b in zip(pts[:-1], pts[1:]):
                         if a.spec.get("connect", True) is False:
@@ -169,7 +201,12 @@ class ProfilePlot:
                 if pw["show_names"] and spec.get("show_name", True) and (spec.get("label") or p.name):
                     txt = spec.get("label") or p.name
                     if p.ts and st["ts_marker"]:
-                        txt = f"{txt}{st['ts_marker']}"
+                        mark = st["ts_marker"]
+                        if self.usetex and mark == "\u2021":
+                            mark = r"$^{\ddagger}$"
+                        txt = f"{txt}{mark}"
+                    if self.usetex and st["name_fontweight"] == "bold":
+                        txt = rf"\textbf{{{txt}}}"
                     nc = color if st["name_color"] == "pathway" else st["name_color"]
                     entries.append(("name", txt, nc, st["name_fontweight"],
                                     spec.get("name_position", st["name_position"]),
@@ -290,9 +327,11 @@ class ProfilePlot:
         ylabel = a["ylabel"]
         if ylabel is None:
             ylabel = rf"$\Delta G$ / {UNIT_LABEL[unit]}"
-        ax.set_ylabel(ylabel)
+        ax.set_ylabel(ylabel, fontsize=a["label_fontsize"])
+        if a["tick_fontsize"]:
+            ax.tick_params(axis="both", which="major", labelsize=a["tick_fontsize"])
         if a["xlabel"]:
-            ax.set_xlabel(a["xlabel"])
+            ax.set_xlabel(a["xlabel"], fontsize=a["label_fontsize"])
         for name, spine in ax.spines.items():
             spine.set_visible(name in a["spines"])
         if not a["xticks"]:
