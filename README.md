@@ -9,6 +9,67 @@ from one text file.
 
 ![example](examples/competing_pathways.png)
 
+## Gibbs Profile app (spreadsheet → pgfplots/TikZ → PDF)
+
+A desktop application for Linux and macOS. It generalises the `plot2-cont2.tex`
+TikZ/pgfplots diagram to **any number of reaction steps and paths**.
+
+![Gibbs Profile app](docs/gibbsapp.png)
+
+* **Sheet** (Excel-like, several sheets as tabs: `+` adds one; double-click a tab
+  to rename it; right-click to duplicate or delete it). Each pair of columns is one
+  reaction path:
+
+  | A | B | C | D | … |
+  |---|---|---|---|---|
+  | `red` | path 0 | `0,153,51` | path 1 | colour \| name |
+  | RC_0 | 0.0 | RC_1 | 0.0 | step 0 (reference) |
+  | TS1_0 | 0.9 | TS1_1 | 2.1 | step 1 |
+  | … | … | … | … | one row per step |
+
+  The colour can be a name (`blue`, `red`, `light_cyan`, … including every colour
+  defined in plot2-cont2.tex), `R,G,B` or `#rrggbb`. A label such as `TS1_2` is
+  typeset as **TS1**₂, and any LaTeX (`\ce{H2O}`, `$\ldots$`) can be used as is.
+  Empty value cells mean the path has no point at that step. Copy and paste to and
+  from Excel/Numbers works (tab-separated).
+* **Preview**: with *Auto-build* on, the PDF is rebuilt with `pdflatex` after every
+  change. *Build PDF* (Ctrl/⌘+B) builds it on demand. Once the workbook is saved,
+  the PDF is written next to it (`<file>.pdf`, or `<file>_<sheet>.pdf` when there
+  are several sheets).
+* **LaTeX**: shows the generated code. Tick *Edit LaTeX manually* to edit it; from
+  then on that sheet uses your code, which is saved in the workbook, until you click
+  *Revert to generated*.
+* **Settings** (per sheet): figure size, y range and ticks, decimals, font size,
+  bar and connector style, label colour, merging of identical levels (e.g. the
+  common reference state, drawn as one black bar labelled RC₀ RC₁ RC₂), and the legend.
+* **Files**: opens `.xlsx`, `.ods`, `.numbers` and `.csv`, and saves `.xlsx`. The
+  settings and any manual LaTeX are kept in a hidden sheet, so the file still opens
+  in Excel, LibreOffice and Numbers.
+
+Labels are placed automatically: each one goes above or below its bar, whichever
+is collision-free; crowded groups of bars get a stacked label list, as in the I3
+column of the original figure.
+
+**Look**: on macOS the window uses Apple's *Liquid Glass* material
+(`NSGlassEffectView`, macOS 26 Tahoe), falling back to the translucent vibrancy
+material on older macOS. It has rounded glass cards and capsule buttons on top.
+On Linux the same layout is drawn opaque. `GIBBSAPP_NO_GLASS=1` turns the glass off.
+
+### Install and run
+
+Requirements: Python ≥ 3.9 and a LaTeX installation with `pgfplots` and `mhchem`
+(**MacTeX** on macOS; on Debian/Ubuntu
+`sudo apt install texlive-latex-extra texlive-science texlive-pictures`).
+
+```bash
+pip install -e ".[app]"      # PySide6 (+ pyobjc on macOS)
+gibbsapp                     # or: python -m gibbsapp  [file.xlsx]
+gibbsapp-cli data.xlsx --all # build every sheet's PDF without the GUI
+```
+
+To build a double-clickable application (`Gibbs Profile.app` on macOS, or an
+executable folder on Linux): `packaging/build_app.sh`.
+
 ## Spreadsheet workflow (`plotMech.py`)
 
 The group's original spreadsheet layout still works. It now reads `.ods`,
