@@ -21,7 +21,7 @@ from .colors import parse_color
 from .glass import IS_MAC, apply_native_glass, stylesheet
 from .latex import DEFAULT_SETTINGS, LatexError, compile_pdf, find_pdflatex, tex_from_grid
 from .profile import SheetError, example_grid
-from .workbook import Sheet, Workbook, load, save
+from .workbook import SAVE_FORMATS, Sheet, Workbook, load, save
 
 try:
     from PySide6.QtPdf import QPdfDocument
@@ -56,11 +56,15 @@ class BuildJob(QRunnable):
     def run(self):
         try:
             compile_pdf(self.tex, self.out)
-            self.signals.done.emit(self.job_id, self.out)
+            result = (self.signals.done, (self.job_id, self.out))
         except LatexError as exc:
-            self.signals.failed.emit(self.job_id, str(exc), exc.log)
+            result = (self.signals.failed, (self.job_id, str(exc), exc.log))
         except Exception as exc:  # noqa: BLE001
-            self.signals.failed.emit(self.job_id, str(exc), "")
+            result = (self.signals.failed, (self.job_id, str(exc), ""))
+        try:
+            result[0].emit(*result[1])
+        except RuntimeError:      # the window was closed while the build was running
+            pass
 
 
 # ----------------------------------------------------------------------------- sheet table
@@ -836,8 +840,8 @@ class MainWindow(QMainWindow):
             book.sheets.append(Sheet("Sheet1", []))
         self.book = book
         p = Path(fn)
-        # only .xlsx is written back; other formats become "<name>.xlsx" on save
-        self.path = p if p.suffix.lower() == ".xlsx" else None
+        # .xlsx and .numbers are written back; other formats are saved via "Save As"
+        self.path = p if p.suffix.lower() in SAVE_FORMATS else None
         self._import_source = p
         self.last_pdf.clear()
         self._reload_tabs()
@@ -859,12 +863,18 @@ class MainWindow(QMainWindow):
         return True
 
     def save_as(self):
-        src = getattr(self, "_import_source", None)
-        default = str(src.with_suffix(".xlsx")) if src else "diagram.xlsx"
-        fn, _ = QFileDialog.getSaveFileName(self, "Save workbook", default, "Excel workbook (*.xlsx)")
+        src = self.path or getattr(self, "_import_source", None)
+        ext = src.suffix.lower() if src and src.suffix.lower() in SAVE_FORMATS else ".xlsx"
+        default = str(src.with_suffix(ext)) if src else f"diagram{ext}"
+        filters = {".xlsx": "Excel workbook (*.xlsx)", ".numbers": "Numbers document (*.numbers)"}
+        fn, chosen = QFileDialog.getSaveFileName(self, "Save workbook", default,
+                                                 ";;".join(filters.values()), filters[ext])
         if not fn:
             return False
-        self.path = Path(fn).with_suffix(".xlsx")
+        p = Path(fn)
+        if p.suffix.lower() not in SAVE_FORMATS:
+            p = p.with_suffix(".numbers" if "numbers" in chosen else ".xlsx")
+        self.path = p
         return self.save()
 
     def _mark_dirty(self):
