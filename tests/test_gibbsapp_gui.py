@@ -59,3 +59,20 @@ def test_paste_tab_separated(win):
     t.setCurrentCell(0, 2)
     t.paste()
     assert t.sheet.grid[2][2:4] == ["TS", "12.5"]
+
+
+@pytest.mark.parametrize("typed, chosen, expected", [
+    ("diagram.numbers", "Excel workbook (*.xlsx)", ".numbers"),     # typed extension wins
+    ("diagram", "Numbers document (*.numbers)", ".numbers"),        # no extension: filter decides
+    ("diagram", "Excel workbook (*.xlsx)", ".xlsx"),
+])
+def test_save_as_formats(win, tmp_path, monkeypatch, typed, chosen, expected):
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getSaveFileName",
+                        lambda *a, **k: (str(tmp_path / typed), chosen))
+    win.build = lambda: None
+    assert win.save_as()
+    assert win.path.suffix == expected and win.path.exists()
+    assert [s.name for s in load(win.path).sheets] == ["Sheet1"]
+    # reopening a .numbers file keeps it as the save target
+    win.open_path(str(win.path))
+    assert win.path.suffix == expected

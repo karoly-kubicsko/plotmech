@@ -106,3 +106,33 @@ def test_cli(tmp_path):
     p = save(Workbook([Sheet("S", example_grid())]), tmp_path / "d.xlsx")
     assert main([str(p), "--tex", str(tmp_path / "d.tex")]) == 0
     assert (tmp_path / "d.pdf").exists() and (tmp_path / "d.tex").exists()
+
+
+@pytest.mark.parametrize("ext", [".xlsx", ".numbers"])
+def test_save_formats_roundtrip(tmp_path, ext):
+    grid = [["red", "path 0"], ["TS1_0", "0.9"], ["I1_0", "-24"], ["P", "\u221212.5"]]
+    book = Workbook([Sheet("Mech A", grid, {"legend": True}),
+                     Sheet("Mech B", example_grid(), manual_tex="% manual\n" + "x" * 50000)])
+    p = save(book, tmp_path / f"w{ext}")
+    assert p.suffix == ext
+    back = load(p)
+    assert [s.name for s in back.sheets] == ["Mech A", "Mech B"]      # metadata sheet not listed
+    assert back.sheets[0].settings == {"legend": True}
+    assert back.sheets[1].manual_tex == "% manual\n" + "x" * 50000
+    assert back.sheets[0].grid[0] == ["red", "path 0"]
+    assert back.sheets[0].grid[1][0] == "TS1_0"
+    values = [r[1] for r in back.sheets[0].grid[1:]]
+    assert all(isinstance(v, (int, float)) for v in values)               # stored as numbers
+    assert values == pytest.approx([0.9, -24, -12.5])
+    assert [len(p.points) for p in paths_from_grid(back.sheets[1].grid)] == [9, 9, 9]
+
+
+def test_numbers_without_metadata_has_no_extra_sheet(tmp_path):
+    from numbers_parser import Document
+    p = save(Workbook([Sheet("Only", example_grid())]), tmp_path / "plain.numbers")
+    assert [s.name for s in Document(str(p)).sheets] == ["Only"]
+
+
+def test_unknown_extension_saves_xlsx(tmp_path):
+    p = save(Workbook([Sheet("S", example_grid())]), tmp_path / "data.ods")
+    assert p.suffix == ".xlsx" and p.exists()

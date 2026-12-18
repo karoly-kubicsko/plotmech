@@ -1,8 +1,11 @@
 """Workbook: several sheets, each with its own diagram settings and optional manual LaTeX.
 
-Saved as .xlsx: one worksheet per sheet plus a hidden worksheet ``_gibbsapp``
-holding the settings and any manually edited LaTeX as JSON, so the file
-still opens normally in Excel, LibreOffice or Numbers.
+Saved as .xlsx or .numbers: one sheet per diagram sheet, plus a sheet
+``_gibbsapp`` holding the settings and any manually edited LaTeX as JSON
+(column A).  In .xlsx that sheet is hidden.  Numbers has no hidden sheets, so
+in .numbers it is a visible last sheet, written only when a sheet has
+non-default settings or manual LaTeX.  The files open normally in Excel,
+LibreOffice or Numbers.
 Read: .xlsx, .xlsm, .ods, .numbers, .csv.
 """
 from __future__ import annotations
@@ -12,6 +15,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 META_SHEET = "_gibbsapp"
+META_NOTE = "Gibbs Profile app settings (JSON in column A). Do not edit; delete this sheet to reset."
+SAVE_FORMATS = (".xlsx", ".numbers")
 
 
 @dataclass
@@ -55,10 +60,7 @@ def load(path: str | Path) -> Workbook:
         for ws in wb.worksheets:
             rows = [list(r) for r in ws.iter_rows(values_only=True)]
             if ws.title == META_SHEET:
-                try:
-                    meta = json.loads("".join(str(r[0]) for r in rows if r and r[0]))
-                except (ValueError, TypeError):
-                    meta = {}
+                meta = _read_meta(rows)
                 continue
             raw.append((ws.title, rows))
     elif ext == ".ods":
@@ -69,6 +71,9 @@ def load(path: str | Path) -> Workbook:
         from numbers_parser import Document
         doc = Document(str(path))
         for sh in doc.sheets:
+            if sh.name == META_SHEET:
+                meta = _read_meta([list(r) for r in sh.tables[0].rows(values_only=True)])
+                continue
             for tb in sh.tables:
                 name = sh.name if len(sh.tables) == 1 else f"{sh.name} - {tb.name}"
                 raw.append((name, [list(r) for r in tb.rows(values_only=True)]))
@@ -86,23 +91,79 @@ def load(path: str | Path) -> Workbook:
     return Workbook(sheets=sheets)
 
 
+def _read_meta(rows: list[list]) -> dict:
+    try:
+        return json.loads("".join(str(r[0]) for r in rows if r and r[0]))
+    except (ValueError, TypeError):
+        return {}
+
+
+def _meta_chunks(book: Workbook, only_if_needed: bool) -> list[str]:
+    meta = {sh.name[:31]: {"settings": sh.settings, "manual_tex": sh.manual_tex} for sh in book.sheets}
+    if only_if_needed and not any(m["settings"] or m["manual_tex"] is not None for m in meta.values()):
+        return []
+    text = json.dumps(meta)
+    return [text[i:i + 30000] for i in range(0, len(text), 30000)]   # Excel cell limit 32767
+
+
+def _cell_value(r: int, c: int, v):
+    """Values (odd columns below row 1) are stored as numbers; everything else as text."""
+    if v is None or v == "":
+        return None
+    if r > 0 and c % 2 == 1 and isinstance(v, str):
+        try:
+            return float(v.strip().replace("\u2212", "-").replace(",", "."))
+        except ValueError:
+            return v
+    return v
+
+
 def save(book: Workbook, path: str | Path) -> Path:
-    import openpyxl
+    """Save as .xlsx or .numbers (by extension; anything else becomes .xlsx)."""
     path = Path(path)
-    if path.suffix.lower() != ".xlsx":
+    if path.suffix.lower() not in SAVE_FORMATS:
         path = path.with_suffix(".xlsx")
+    if path.suffix.lower() == ".numbers":
+        return _save_numbers(book, path)
+    return _save_xlsx(book, path)
+
+
+def _save_xlsx(book: Workbook, path: Path) -> Path:
+    import openpyxl
     wb = openpyxl.Workbook()
     wb.remove(wb.active)
-    meta = {}
     for sh in book.sheets:
         ws = wb.create_sheet(sh.name[:31])
-        for row in sh.grid:
-            ws.append(list(row))
-        meta[sh.name[:31]] = {"settings": sh.settings, "manual_tex": sh.manual_tex}
+        for r, row in enumerate(sh.grid):
+            ws.append([_cell_value(r, c, v) for c, v in enumerate(row)])
     ws = wb.create_sheet(META_SHEET)
-    text = json.dumps(meta)
-    for i in range(0, len(text), 30000):          # Excel cell limit 32767 chars
-        ws.append([text[i:i + 30000]])
+    for chunk in _meta_chunks(book, only_if_needed=False):
+        ws.append([chunk])
     ws.sheet_state = "hidden"
     wb.save(path)
+    return path
+
+
+def _save_numbers(book: Workbook, path: Path) -> Path:
+    from numbers_parser import Document
+    doc = Document()
+    for i, sh in enumerate(book.sheets):
+        if i == 0:
+            doc.sheets[0].name = sh.name
+        else:
+            doc.add_sheet(sh.name, "Table 1")
+        table = doc.sheets[i].tables[0]
+        for r, row in enumerate(sh.grid):
+            for c, v in enumerate(row):
+                value = _cell_value(r, c, v)
+                if value is not None:
+                    table.write(r, c, value)
+    chunks = _meta_chunks(book, only_if_needed=True)
+    if chunks:
+        doc.add_sheet(META_SHEET, "Table 1")
+        table = doc.sheets[-1].tables[0]
+        table.write(0, 1, META_NOTE)
+        for r, chunk in enumerate(chunks):
+            table.write(r, 0, chunk)
+    doc.save(str(path))
     return path
