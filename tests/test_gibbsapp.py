@@ -108,7 +108,7 @@ def test_cli(tmp_path):
     assert (tmp_path / "d.pdf").exists() and (tmp_path / "d.tex").exists()
 
 
-@pytest.mark.parametrize("ext", [".xlsx", ".numbers"])
+@pytest.mark.parametrize("ext", [".xlsx", ".ods", ".numbers"])
 def test_save_formats_roundtrip(tmp_path, ext):
     grid = [["red", "path 0"], ["TS1_0", "0.9"], ["I1_0", "-24"], ["P", "\u221212.5"]]
     book = Workbook([Sheet("Mech A", grid, {"legend": True}),
@@ -134,5 +134,17 @@ def test_numbers_without_metadata_has_no_extra_sheet(tmp_path):
 
 
 def test_unknown_extension_saves_xlsx(tmp_path):
-    p = save(Workbook([Sheet("S", example_grid())]), tmp_path / "data.ods")
+    p = save(Workbook([Sheet("S", example_grid())]), tmp_path / "data.csv")
     assert p.suffix == ".xlsx" and p.exists()
+
+
+def test_ods_settings_sheet_is_hidden(tmp_path):
+    from odf.opendocument import load as odf_load
+    from odf.style import Style
+    from odf.table import Table
+    p = save(Workbook([Sheet("S", example_grid(), {"legend": True})]), tmp_path / "h.ods")
+    doc = odf_load(str(p))
+    hidden = {st.getAttribute("name") for st in doc.automaticstyles.getElementsByType(Style)
+              if any(c.getAttribute("display") == "false" for c in st.childNodes)}
+    tables = {t.getAttribute("name"): t.getAttribute("stylename") for t in doc.spreadsheet.getElementsByType(Table)}
+    assert tables["_gibbsapp"] in hidden and tables["S"] not in hidden

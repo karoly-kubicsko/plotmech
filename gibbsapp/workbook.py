@@ -1,8 +1,8 @@
 """Workbook: several sheets, each with its own diagram settings and optional manual LaTeX.
 
-Saved as .xlsx or .numbers: one sheet per diagram sheet, plus a sheet
+Saved as .xlsx, .ods or .numbers: one sheet per diagram sheet, plus a sheet
 ``_gibbsapp`` holding the settings and any manually edited LaTeX as JSON
-(column A).  In .xlsx that sheet is hidden.  Numbers has no hidden sheets, so
+(column A).  In .xlsx and .ods that sheet is hidden.  Numbers has no hidden sheets, so
 in .numbers it is a visible last sheet, written only when a sheet has
 non-default settings or manual LaTeX.  The files open normally in Excel,
 LibreOffice or Numbers.
@@ -16,7 +16,7 @@ from pathlib import Path
 
 META_SHEET = "_gibbsapp"
 META_NOTE = "Gibbs Profile app settings (JSON in column A). Do not edit; delete this sheet to reset."
-SAVE_FORMATS = (".xlsx", ".numbers")
+SAVE_FORMATS = (".xlsx", ".ods", ".numbers")
 
 
 @dataclass
@@ -66,7 +66,11 @@ def load(path: str | Path) -> Workbook:
     elif ext == ".ods":
         import pandas as pd
         for name, df in pd.read_excel(path, sheet_name=None, header=None, engine="odf").items():
-            raw.append((str(name), df.astype(object).values.tolist()))
+            rows = df.astype(object).values.tolist()
+            if str(name) == META_SHEET:
+                meta = _read_meta(rows)
+                continue
+            raw.append((str(name), rows))
     elif ext == ".numbers":
         from numbers_parser import Document
         doc = Document(str(path))
@@ -119,12 +123,14 @@ def _cell_value(r: int, c: int, v):
 
 
 def save(book: Workbook, path: str | Path) -> Path:
-    """Save as .xlsx or .numbers (by extension; anything else becomes .xlsx)."""
+    """Save as .xlsx, .ods or .numbers (by extension; anything else becomes .xlsx)."""
     path = Path(path)
     if path.suffix.lower() not in SAVE_FORMATS:
         path = path.with_suffix(".xlsx")
     if path.suffix.lower() == ".numbers":
         return _save_numbers(book, path)
+    if path.suffix.lower() == ".ods":
+        return _save_ods(book, path)
     return _save_xlsx(book, path)
 
 
@@ -141,6 +147,47 @@ def _save_xlsx(book: Workbook, path: Path) -> Path:
         ws.append([chunk])
     ws.sheet_state = "hidden"
     wb.save(path)
+    return path
+
+
+def _save_ods(book: Workbook, path: Path) -> Path:
+    from odf import teletype
+    from odf.opendocument import OpenDocumentSpreadsheet
+    from odf.style import Style, TableProperties
+    from odf.table import Table, TableCell, TableRow
+    from odf.text import P
+
+    doc = OpenDocumentSpreadsheet()
+    hidden = Style(name="taHidden", family="table")
+    hidden.addElement(TableProperties(display="false"))
+    doc.automaticstyles.addElement(hidden)
+
+    def add_table(name, rows, style=None):
+        table = Table(name=name, stylename=style) if style else Table(name=name)
+        for r, row in enumerate(rows):
+            tr = TableRow()
+            for c, v in enumerate(row):
+                value = _cell_value(r, c, v)
+                if value is None:
+                    tr.addElement(TableCell())
+                    continue
+                if isinstance(value, (int, float)):
+                    cell = TableCell(valuetype="float", value=value)
+                    cell.addElement(P(text=f"{value:g}"))
+                else:
+                    cell = TableCell(valuetype="string")
+                    p = P()
+                    teletype.addTextToElement(p, str(value))   # keeps repeated spaces
+                    cell.addElement(p)
+                tr.addElement(cell)
+            table.addElement(tr)
+        doc.spreadsheet.addElement(table)
+
+    for sh in book.sheets:
+        add_table(sh.name, sh.grid)
+    add_table(META_SHEET, [[chunk] for chunk in _meta_chunks(book, only_if_needed=False)] or [[None]],
+              style=hidden)
+    doc.save(str(path))
     return path
 
 

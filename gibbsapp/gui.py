@@ -840,7 +840,7 @@ class MainWindow(QMainWindow):
             book.sheets.append(Sheet("Sheet1", []))
         self.book = book
         p = Path(fn)
-        # .xlsx and .numbers are written back; other formats are saved via "Save As"
+        # .xlsx, .ods and .numbers are written back; .xlsm/.csv are saved via "Save As"
         self.path = p if p.suffix.lower() in SAVE_FORMATS else None
         self._import_source = p
         self.last_pdf.clear()
@@ -866,14 +866,15 @@ class MainWindow(QMainWindow):
         src = self.path or getattr(self, "_import_source", None)
         ext = src.suffix.lower() if src and src.suffix.lower() in SAVE_FORMATS else ".xlsx"
         default = str(src.with_suffix(ext)) if src else f"diagram{ext}"
-        filters = {".xlsx": "Excel workbook (*.xlsx)", ".numbers": "Numbers document (*.numbers)"}
+        filters = {".xlsx": "Excel workbook (*.xlsx)", ".ods": "OpenDocument spreadsheet (*.ods)",
+                   ".numbers": "Numbers document (*.numbers)"}
         fn, chosen = QFileDialog.getSaveFileName(self, "Save workbook", default,
                                                  ";;".join(filters.values()), filters[ext])
         if not fn:
             return False
         p = Path(fn)
         if p.suffix.lower() not in SAVE_FORMATS:
-            p = p.with_suffix(".numbers" if "numbers" in chosen else ".xlsx")
+            p = p.with_suffix(next((e for e, f in filters.items() if f == chosen), ".xlsx"))
         self.path = p
         return self.save()
 
