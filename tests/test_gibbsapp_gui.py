@@ -65,6 +65,8 @@ def test_paste_tab_separated(win):
     ("diagram.numbers", "Excel workbook (*.xlsx)", ".numbers"),     # typed extension wins
     ("diagram", "Numbers document (*.numbers)", ".numbers"),        # no extension: filter decides
     ("diagram", "Excel workbook (*.xlsx)", ".xlsx"),
+    ("diagram", "OpenDocument spreadsheet (*.ods)", ".ods"),
+    ("diagram.ods", "Numbers document (*.numbers)", ".ods"),
 ])
 def test_save_as_formats(win, tmp_path, monkeypatch, typed, chosen, expected):
     monkeypatch.setattr(QtWidgets.QFileDialog, "getSaveFileName",

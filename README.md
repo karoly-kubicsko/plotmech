@@ -42,14 +42,14 @@ TikZ/pgfplots diagram to **any number of reaction steps and paths**.
 * **Settings** (per sheet): figure size, y range and ticks, decimals, font size,
   bar and connector style, label colour, merging of identical levels (e.g. the
   common reference state, drawn as one black bar labelled RC₀ RC₁ RC₂), and the legend.
-* **Files**: opens `.xlsx`, `.ods`, `.numbers` and `.csv`, and saves as **`.xlsx` or
-  `.numbers`** (choose the format in *Save As*; a file opened as `.xlsx` or
-  `.numbers` is saved back in the same format). Values are stored as numbers.
+* **Files**: opens `.xlsx`, `.ods`, `.numbers` and `.csv`, and saves as **`.xlsx`,
+  `.ods` or `.numbers`** (choose the format in *Save As*; a file opened in one of
+  these formats is saved back in the same format). Values are stored as numbers.
   The settings and any manual LaTeX are kept in an extra sheet `_gibbsapp`: hidden
-  in `.xlsx`; in `.numbers` (which has no hidden sheets) it is a visible last sheet,
-  added only when a sheet has its own settings or manual LaTeX. Saving rewrites the
-  whole file from the app's data, so formatting, charts or other content added in
-  Excel or Numbers is not kept.
+  in `.xlsx` and `.ods`; in `.numbers` (which has no hidden sheets) it is a visible
+  last sheet, added only when a sheet has its own settings or manual LaTeX. Saving
+  rewrites the whole file from the app's data, so formatting, charts or other
+  content added in Excel, LibreOffice or Numbers is not kept.
 
 Labels are placed automatically: each one goes above or below its bar, whichever
 is collision-free; crowded groups of bars get a stacked label list, as in the I3
