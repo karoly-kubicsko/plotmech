@@ -57,4 +57,15 @@ if [ ! -e "$APP" ]; then
     echo "error: build finished but $APP is missing" >&2
     exit 1
 fi
-echo "==> Built: $APP"
+if [ "$(uname)" = "Darwin" ]; then
+    # Version shown in Finder (Get Info) and in the About window.
+    VERSION="$("$VPY" -c 'import gibbsapp; print(gibbsapp.__version__)')"
+    PLIST="$APP/Contents/Info.plist"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$PLIST" 2>/dev/null \
+        || /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string $VERSION" "$PLIST"
+    /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $VERSION" "$PLIST" 2>/dev/null \
+        || /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string $VERSION" "$PLIST"
+    # Editing Info.plist invalidates PyInstaller's ad-hoc signature: sign again.
+    codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || true
+fi
+echo "==> Built: $APP (version $("$VPY" -c 'import gibbsapp; print(gibbsapp.__version__)'))"

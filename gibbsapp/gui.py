@@ -505,6 +505,18 @@ class MainWindow(QMainWindow):
         act("Export .tex…", self.export_tex)
         act("Open PDF", self.open_external)
 
+        # About: placed in the application menu on macOS, in Help elsewhere.
+        about = QAction("About Gibbs Profile", self)
+        about.setMenuRole(QAction.AboutRole)
+        about.triggered.connect(self.show_about)
+        self.menuBar().addMenu("Help").addAction(about)
+
+    def show_about(self):
+        QMessageBox.about(
+            self, "About Gibbs Profile",
+            f"<b>Gibbs Profile</b> v{__version__}<br>"
+            "Gibbs free-energy profiles from a spreadsheet, typeset with LaTeX (pgfplots).")
+
     def _make_preview(self):
         if QPdfView is None:
             return QLabel("PDF preview needs PySide6 QtPdf; use 'Open PDF'.")
