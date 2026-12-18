@@ -17,7 +17,179 @@ need manual editing in Inkscape.
 - **Gibbs Profile** is independent of the other two: it writes LaTeX source
   and compiles it with `pdflatex`.
 
-### Spreadsheet layout
+## Installation
+
+The three programs are installed separately:
+
+| Program | How it is installed | Contains the others? |
+|---|---|---|
+| Gibbs Profile | built once into a stand-alone app (`Gibbs Profile.app` on macOS, a program folder on Linux) by `packaging/build_app.sh` | no: it bundles only its own code, Python and Qt |
+| plotmech and plotMech.py | one Python package, installed with `pip` into a virtual environment `.venv` in the cloned folder | plotMech.py *is* part of plotmech: one install gives both |
+
+Both use the same cloned folder, and either can be installed without the
+other. Python ≥ 3.9 is required. LaTeX is required for Gibbs Profile and
+optional for plotmech/plotMech.py (without it they use matplotlib's own
+Computer Modern fonts; see [Fonts and LaTeX](#fonts-and-latex)).
+
+### macOS
+
+**Prerequisites**
+
+* Git: `xcode-select --install` (skip if `git --version` works).
+* Python ≥ 3.9 from [python.org](https://www.python.org/downloads/macos/)
+  (check with `python3 --version`).
+* [MacTeX](https://tug.org/mactex/) (contains everything needed by all three
+  programs).
+
+**Clone the repository** (once, for both installs below):
+
+```bash
+git clone https://github.com/karoly-kubicsko/plotmech.git ~/Documents/plotmech
+```
+
+#### Gibbs Profile.app
+
+Needs the prerequisites above (Python and MacTeX).
+`packaging/build_app.sh` builds `Gibbs Profile.app` inside a private Python
+environment in the cloned folder (`.build-venv`); it never touches your system
+Python and compiles nothing (binary packages only, so it also works on Intel
+Macs). The download is a few hundred MB; the app is about 300 MB because it
+bundles Python and Qt.
+
+Build and install:
+
+```bash
+bash ~/Documents/plotmech/packaging/build_app.sh
+ditto ~/Documents/plotmech/dist/Gibbs\ Profile.app /Applications/Gibbs\ Profile.app
+open /Applications/Gibbs\ Profile.app
+```
+
+To update:
+
+```bash
+git -C ~/Documents/plotmech pull
+bash ~/Documents/plotmech/packaging/build_app.sh
+ditto ~/Documents/plotmech/dist/Gibbs\ Profile.app /Applications/Gibbs\ Profile.app
+```
+
+The build leaves about 1 GB in the folder (`.build-venv`, `build`, `dist`),
+which the installed app does not need; remove it with
+`rm -rf ~/Documents/plotmech/{.build-venv,build,dist}`. If iCloud syncs your
+Documents folder, clone somewhere else (e.g. `~/plotmech`).
+
+Alternatively, without the clone above, in one line that deletes its own
+temporary clone afterwards (run it again to update; plotmech and plotMech.py
+are not installed this way):
+
+```bash
+git clone https://github.com/karoly-kubicsko/plotmech.git ~/GibbsBuild && ~/GibbsBuild/packaging/build_app.sh && ditto ~/GibbsBuild/dist/"Gibbs Profile.app" "/Applications/Gibbs Profile.app" && rm -rf ~/GibbsBuild && open "/Applications/Gibbs Profile.app"
+```
+
+#### plotmech and plotMech.py
+
+```bash
+cd ~/Documents/plotmech
+python3 -m venv .venv
+.venv/bin/pip install --only-binary=:all: --no-binary=odfpy -e .
+```
+
+(`--only-binary=:all: --no-binary=odfpy` is required on Intel Macs, where
+current `cryptography` releases have no ready-made builds, and harmless on
+Apple silicon.) Use them after activating the environment:
+
+```bash
+source ~/Documents/plotmech/.venv/bin/activate
+plotmech render my_reaction.yaml
+python3 ~/Documents/plotmech/plotMech.py mech.ods
+deactivate                     # when done
+```
+
+or, without activating, add these lines to `~/.zshrc` and open a new terminal:
+
+```bash
+alias plotmech="$HOME/Documents/plotmech/.venv/bin/plotmech"
+alias plotMech="$HOME/Documents/plotmech/.venv/bin/python $HOME/Documents/plotmech/plotMech.py"
+```
+
+Then `plotmech render my_reaction.yaml` and `plotMech mech.ods` work in any
+folder. The install is *editable*: `git -C ~/Documents/plotmech pull` updates
+both immediately. Keep `.venv` when cleaning up after an app build (only
+`.build-venv`, `build` and `dist` can be deleted).
+
+### Linux
+
+**Prerequisites** (Debian/Ubuntu): Git, Python, LaTeX with `pgfplots` and
+`mhchem`, `dvipng` (for LaTeX text in plotmech/plotMech.py) and the libraries
+Qt needs to open a window:
+
+```bash
+sudo apt install git python3 python3-venv \
+    texlive-latex-extra texlive-science texlive-pictures dvipng \
+    libxcb-cursor0 libxkbcommon-x11-0 libegl1
+```
+
+Fedora: `sudo dnf install git python3 texlive-pgfplots texlive-mhchem
+texlive-standalone texlive-babel-english texlive-type1cm texlive-dvipng
+xcb-util-cursor`.
+
+**Clone the repository** (once, for both installs below):
+
+```bash
+git clone https://github.com/karoly-kubicsko/plotmech.git ~/plotmech
+```
+
+#### Gibbs Profile
+
+Needs the prerequisites above. Build the program and install it to
+`~/.local/opt/gibbs-profile`:
+
+```bash
+bash ~/plotmech/packaging/build_app.sh
+mkdir -p ~/.local/opt
+rm -rf ~/.local/opt/gibbs-profile
+cp -r ~/plotmech/dist/"Gibbs Profile" ~/.local/opt/gibbs-profile
+~/.local/opt/gibbs-profile/Gibbs\ Profile
+```
+
+To update, run `git -C ~/plotmech pull` and repeat the last four commands.
+
+Optional entry in the application menu:
+
+```bash
+mkdir -p ~/.local/share/applications
+cat > ~/.local/share/applications/gibbs-profile.desktop <<EOF
+[Desktop Entry]
+Type=Application
+Name=Gibbs Profile
+Comment=Gibbs free-energy diagrams from a spreadsheet
+Exec="$HOME/.local/opt/gibbs-profile/Gibbs Profile" %f
+Terminal=false
+Categories=Science;Education;
+EOF
+```
+
+#### plotmech and plotMech.py
+
+```bash
+cd ~/plotmech
+python3 -m venv .venv
+.venv/bin/pip install -e .
+```
+
+Use them after `source ~/plotmech/.venv/bin/activate`
+(`plotmech render my_reaction.yaml`, `python3 ~/plotmech/plotMech.py mech.ods`),
+or add to `~/.bashrc`:
+
+```bash
+alias plotmech="$HOME/plotmech/.venv/bin/plotmech"
+alias plotMech="$HOME/plotmech/.venv/bin/python $HOME/plotmech/plotMech.py"
+```
+
+`git -C ~/plotmech pull` updates both immediately.
+
+---
+
+## Spreadsheet layout
 
 Used by Gibbs Profile and plotMech.py. Each pair of columns is one reaction
 path; row 1 holds its colour and name, and each further row is one step
@@ -38,6 +210,8 @@ Empty value cells mean the path has no point at that step. Examples:
 ---
 
 ## 1. Gibbs Profile app
+
+Installation: [macOS](#macos), [Linux](#linux).
 
 A desktop application for macOS and Linux. It turns the sheet into the
 pgfplots/TikZ code of `plot2-cont2.tex`, generalised to **any number of
@@ -79,89 +253,10 @@ reaction steps and paths**, and compiles it to PDF.
   buttons. On Linux the same layout is drawn opaque. `GIBBSAPP_NO_GLASS=1`
   turns the glass off.
 
-### Install on macOS
-
-Needs Python ≥ 3.9 (`python3 --version`) and **MacTeX**.
-`packaging/build_app.sh` builds `Gibbs Profile.app` inside a private Python
-environment in the cloned folder (`.build-venv`); it never touches your system
-Python and compiles nothing (binary packages only, so it also works on Intel
-Macs). The download is a few hundred MB; the app is about 300 MB because it
-bundles Python and Qt.
-
-Keeping the cloned folder (easy updates):
-
-```bash
-git clone https://github.com/karoly-kubicsko/plotmech.git ~/Documents/plotmech
-bash ~/Documents/plotmech/packaging/build_app.sh
-ditto ~/Documents/plotmech/dist/Gibbs\ Profile.app /Applications/Gibbs\ Profile.app
-open /Applications/Gibbs\ Profile.app
-```
-
-To update:
-
-```bash
-git -C ~/Documents/plotmech pull
-bash ~/Documents/plotmech/packaging/build_app.sh
-ditto ~/Documents/plotmech/dist/Gibbs\ Profile.app /Applications/Gibbs\ Profile.app
-```
-
-The build leaves about 1 GB in the folder (`.build-venv`, `build`, `dist`),
-which the installed app does not need; remove it with
-`rm -rf ~/Documents/plotmech/{.build-venv,build,dist}`. If iCloud syncs your
-Documents folder, clone somewhere else (e.g. `~/plotmech`).
-
-Or in one line, deleting the build folder afterwards (run it again to update):
-
-```bash
-git clone https://github.com/karoly-kubicsko/plotmech.git ~/GibbsBuild && ~/GibbsBuild/packaging/build_app.sh && ditto ~/GibbsBuild/dist/"Gibbs Profile.app" "/Applications/Gibbs Profile.app" && rm -rf ~/GibbsBuild && open "/Applications/Gibbs Profile.app"
-```
-
-### Install on Linux
-
-System packages (Debian/Ubuntu): Python, LaTeX with `pgfplots` and `mhchem`,
-and the libraries Qt needs to open a window:
-
-```bash
-sudo apt install git python3 python3-venv \
-    texlive-latex-extra texlive-science texlive-pictures \
-    libxcb-cursor0 libxkbcommon-x11-0 libegl1
-```
-
-Fedora: `sudo dnf install git python3 texlive-pgfplots texlive-mhchem
-texlive-standalone texlive-babel-english xcb-util-cursor`.
-
-Build the program and install it to `~/.local/opt/gibbs-profile`:
-
-```bash
-git clone https://github.com/karoly-kubicsko/plotmech.git ~/plotmech
-bash ~/plotmech/packaging/build_app.sh
-mkdir -p ~/.local/opt
-rm -rf ~/.local/opt/gibbs-profile
-cp -r ~/plotmech/dist/"Gibbs Profile" ~/.local/opt/gibbs-profile
-~/.local/opt/gibbs-profile/Gibbs\ Profile
-```
-
-To update, run `git -C ~/plotmech pull` and repeat the last four commands.
-
-Optional entry in the application menu:
-
-```bash
-mkdir -p ~/.local/share/applications
-cat > ~/.local/share/applications/gibbs-profile.desktop <<EOF
-[Desktop Entry]
-Type=Application
-Name=Gibbs Profile
-Comment=Gibbs free-energy diagrams from a spreadsheet
-Exec="$HOME/.local/opt/gibbs-profile/Gibbs Profile" %f
-Terminal=false
-Categories=Science;Education;
-EOF
-```
-
 ### Run from source and command line
 
-With the Python package installed (see [Installing the Python
-package](#installing-the-python-package), including the `app` extra):
+With the Python package installed (see [plotmech and plotMech.py](#installation), plus
+`pip install -e ".[app]"` for the GUI):
 
 ```bash
 gibbsapp                      # start the app; or: python -m gibbsapp [file.xlsx]
@@ -179,7 +274,7 @@ The group's original script, rewritten. It keeps the original look (10×5 in,
 format), reads `.ods`, `.xlsx`/`.xls`, `.numbers` and `.csv` in the
 [shared layout](#spreadsheet-layout), and places labels and values without
 overlaps. `utility.py` is no longer required, but the Python package must be
-installed (see [Installing the Python package](#installing-the-python-package)).
+installed (see [Installation](#installation)).
 
 ```bash
 python3 plotMech.py mech.ods            # -> mech.pdf
@@ -293,23 +388,6 @@ survives every re-render.
 ---
 
 ## Shared information
-
-### Installing the Python package
-
-Needed for plotmech, plotMech.py, `gibbsapp`/`gibbsapp-cli` and the tests (not
-for the built Gibbs Profile app). In the repository folder, preferably in a
-virtual environment:
-
-```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e .              # plotmech, plotMech.py, gibbsapp-cli
-pip install -e ".[app]"       # + the Gibbs Profile GUI (PySide6, and pyobjc on macOS)
-```
-
-Requires Python ≥ 3.9. On **Intel Macs** add
-`--only-binary=:all: --no-binary=odfpy` to the `pip install` commands:
-current `cryptography` releases (needed by the newest `numbers-parser`) ship no
-Intel macOS builds, and this flag makes pip choose versions that do.
 
 ### Fonts and LaTeX
 
