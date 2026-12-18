@@ -32,7 +32,12 @@ VPY="$VENV/bin/python"
 
 echo "==> Installing Gibbs Profile and PyInstaller (this downloads a few hundred MB)"
 "$VPY" -m pip install --quiet --upgrade pip
-"$VPY" -m pip install --quiet ".[app]" pyinstaller
+# Only ready-made binary packages (wheels): nothing is compiled, so no compilers,
+# Rust or OpenSSL headers are needed. pip picks the newest versions that ship a
+# wheel for this Mac (e.g. on Intel Macs cryptography >= 49 has no wheel, so an
+# older numbers-parser that does not need it is chosen). odfpy is pure Python and
+# only published as source, so it is the single exception.
+"$VPY" -m pip install --quiet --only-binary=:all: --no-binary=odfpy ".[app]" pyinstaller
 
 echo "==> Building the application"
 "$VPY" -m PyInstaller --noconfirm --clean --windowed --name "Gibbs Profile" \
