@@ -2,14 +2,54 @@
 # Build a double-clickable application with PyInstaller.
 #   macOS : dist/Gibbs Profile.app
 #   Linux : dist/Gibbs Profile/Gibbs Profile   (folder with the executable)
+#
+# Everything is installed into a private virtual environment inside this
+# repository (.build-venv), never into the system Python, so deleting the
+# cloned folder afterwards removes every trace of the build.
 # LaTeX (MacTeX / TeX Live) is NOT bundled; it must be installed separately.
+#
+# Override the interpreter with:  PYTHON=/path/to/python3 packaging/build_app.sh
 set -euo pipefail
-cd "$(dirname "$0")/.."
-python3 -m pip install --upgrade pyinstaller
-python3 -m pip install -e ".[app]"
-python3 -m PyInstaller --noconfirm --windowed --name "Gibbs Profile" \
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+PYTHON="${PYTHON:-python3}"
+VENV="$ROOT/.build-venv"
+
+if ! command -v "$PYTHON" >/dev/null 2>&1; then
+    echo "error: $PYTHON not found. Install Python 3.9 or newer (python.org or Homebrew)." >&2
+    exit 1
+fi
+if ! "$PYTHON" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)'; then
+    echo "error: Python 3.9 or newer is required (found $("$PYTHON" --version 2>&1))." >&2
+    exit 1
+fi
+
+echo "==> Creating build environment in $VENV"
+rm -rf "$VENV" build dist
+"$PYTHON" -m venv "$VENV"
+VPY="$VENV/bin/python"
+
+echo "==> Installing Gibbs Profile and PyInstaller (this downloads a few hundred MB)"
+"$VPY" -m pip install --quiet --upgrade pip
+"$VPY" -m pip install --quiet ".[app]" pyinstaller
+
+echo "==> Building the application"
+"$VPY" -m PyInstaller --noconfirm --clean --windowed --name "Gibbs Profile" \
     --collect-submodules gibbsapp \
-    --hidden-import numbers_parser --hidden-import odf --hidden-import openpyxl \
+    --collect-all numbers_parser \
+    --hidden-import odf --hidden-import openpyxl \
+    --exclude-module tkinter --exclude-module matplotlib \
     --osx-bundle-identifier org.plotmech.gibbsprofile \
     packaging/launch.py
-echo "Built: dist/"
+
+if [ "$(uname)" = "Darwin" ]; then
+    APP="$ROOT/dist/Gibbs Profile.app"
+else
+    APP="$ROOT/dist/Gibbs Profile"
+fi
+if [ ! -e "$APP" ]; then
+    echo "error: build finished but $APP is missing" >&2
+    exit 1
+fi
+echo "==> Built: $APP"

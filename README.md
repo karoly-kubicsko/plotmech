@@ -67,8 +67,21 @@ gibbsapp                     # or: python -m gibbsapp  [file.xlsx]
 gibbsapp-cli data.xlsx --all # build every sheet's PDF without the GUI
 ```
 
-To build a double-clickable application (`Gibbs Profile.app` on macOS, or an
-executable folder on Linux): `packaging/build_app.sh`.
+### Install as a macOS application
+
+Needs Python ≥ 3.9 (`python3 --version`) and MacTeX. This one command builds
+`Gibbs Profile.app`, copies it to `/Applications`, removes the build folder and
+starts the app:
+
+```bash
+git clone https://github.com/karoly-kubicsko/plotmech.git ~/GibbsBuild && ~/GibbsBuild/packaging/build_app.sh && ditto ~/GibbsBuild/dist/"Gibbs Profile.app" "/Applications/Gibbs Profile.app" && rm -rf ~/GibbsBuild && open "/Applications/Gibbs Profile.app"
+```
+
+`packaging/build_app.sh` installs everything into a private environment inside
+the cloned folder (`.build-venv`) and never touches your system Python, so
+`rm -rf` leaves nothing behind. The download is a few hundred MB, and the app is
+about 300 MB because it bundles Python and Qt. To update, run the same command
+again. On Linux the script produces `dist/Gibbs Profile/Gibbs Profile`.
 
 ## Spreadsheet workflow (`plotMech.py`)
 
