@@ -100,13 +100,13 @@ class ProfilePlot:
             return "black"
         return PALETTE[i % len(PALETTE)]
 
-    def _format_energy(self, value: float) -> str:
+    def _format_energy(self, value: float, parentheses: bool = True) -> str:
         txt = self.st["energy_format"].format(value)
         if self.usetex:
             txt = f"${txt}$"
         else:
             txt = txt.replace("-", "−")
-        if self.st["energy_in_parentheses"]:
+        if self.st["energy_in_parentheses"] and parentheses:
             txt = f"({txt})"
         return txt
 
@@ -262,6 +262,8 @@ class ProfilePlot:
         ax, st = self.ax, self.st
         w = 0.0 if st["curve"] else st["bar_width"]
         self.annotation_artists = []
+        used = []  # (x_left, x_right, G_low, G_high) of drawn arrows incl. their text
+        renderer = self.fig.canvas.get_renderer()
         for k, ann in enumerate(self.cfg["annotations"]):
             kind = ann.get("type")
             if kind in ("barrier", "delta"):
@@ -271,10 +273,21 @@ class ProfilePlot:
                 color = ann.get("color", self._color(int(pw)))
                 side = ann.get("side", "right")
                 xa = ann.get("x", b.x + (w / 2 + 0.12) * (1 if side == "right" else -1))
+                lo_g, hi_g = sorted((a.G, b.G))
+                if "x" not in ann:
+                    sgn = 1 if side == "right" else -1
+                    moved = True
+                    while moved:
+                        moved = False
+                        for (x0_, x1_, l_, h_) in used:
+                            if lo_g < h_ and l_ < hi_g and x0_ - 0.03 <= xa <= x1_ + 0.03:
+                                xa = (x1_ + 0.08) if sgn > 0 else (x0_ - 0.08)
+                                moved = True
                 dG = b.G - a.G
                 if ann.get("text", "auto") == "auto":
-                    sym = r"\Delta G^{\ddagger}" if b.ts else r"\Delta G"
-                    txt = f"${sym}$ = {self._format_energy(dG)}"
+                    barrier = ann.get("symbol", "barrier" if b.ts else "delta") == "barrier"
+                    sym = r"\Delta G^{\ddagger}" if barrier else r"\Delta G"
+                    txt = f"${sym}$ = {self._format_energy(dG, parentheses=False)}"
                 else:
                     txt = ann["text"]
                 ax.annotate("", xy=(xa, b.G), xytext=(xa, a.G),
@@ -293,8 +306,40 @@ class ProfilePlot:
                                 fontsize=ann.get("fontsize", st["label_fontsize"]), color=color,
                                 zorder=5, annotation_clip=False,
                                 bbox=dict(boxstyle="square,pad=0.1", fc="white", ec="none"))
+                # slide the text along the arrow (then try the other side) until it
+                # covers no bar and no earlier arrow
+                inv = ax.transData.inverted()
+                bars = [(q.x - w / 2 - 0.05, q.x + w / 2 + 0.05, q.G) for pts in self.points for q in pts]
+
+                def clash(bb):
+                    pad = 0.01 * (ax.get_ylim()[1] - ax.get_ylim()[0])
+                    if any(x0_ < bb.x1 and bb.x0 < x1_ and bb.y0 - pad < g < bb.y1 + pad
+                           for x0_, x1_, g in bars):
+                        return True
+                    return any(bb.x0 < x1_ and x0_ < bb.x1 and bb.y0 < h_ and l_ < bb.y1
+                               for x0_, x1_, l_, h_ in used)
+
+                if "offset" not in ann:
+                    done = False
+                    for flip in (False, True):
+                        h_side = ha if not flip else ("right" if ha == "left" else "left")
+                        t.set_ha(h_side)
+                        t.xyann = ((4 if h_side == "left" else -4), 0)
+                        for f in (0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88):
+                            t.xy = (xa, a.G + f * (b.G - a.G))
+                            if not clash(t.get_window_extent(renderer).transformed(inv)):
+                                done = True
+                                break
+                        if done:
+                            break
+                    if not done:
+                        t.set_ha(ha)
+                        t.xyann = ((4 if ha == "left" else -4), 0)
+                        t.xy = (xa, (a.G + b.G) / 2)
                 self.annotation_artists.append(t)
                 self.layout.add_obstacle(None, self._artist_bbox_fn(t))
+                bb = t.get_window_extent(renderer).transformed(inv)
+                used.append((min(xa, bb.x0), max(xa, bb.x1), lo_g, hi_g))
             elif kind == "text":
                 t = ax.text(ann["x"], ann["y"], ann["text"], ha=ann.get("ha", "center"),
                             va=ann.get("va", "center"), rotation=ann.get("rotation", 0),

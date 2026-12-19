@@ -52,6 +52,7 @@ DEFAULT_SETTINGS: dict = {
     "shared_color": "black",
     "show_reference_value": False,  # value label for a merged level at step 0
     "legend": False,
+    "arrows": "",               # ΔG‡ arrows, see gibbsapp.arrows (e.g. "auto" or "INT1 - TS2")
     "ylabel": r"$\Delta G \,/\, \big( \textnormal{kcal} \cdot \textnormal{mol}^{-1} \big)$",
 }
 
@@ -269,6 +270,8 @@ def generate_tex(paths: list[Path], settings: dict | None = None) -> str:
         ticks.append(_num(t))
         t += step_t
     label_color = {"black": "black"}.get(st["label_color"], None)
+    arrow_tex, x_need = _arrows_tex(paths, lay, st, bar, xmin, xmax)
+    xmax = max(xmax, x_need)
 
     def x0(step):
         return 1 + step * STEP
@@ -336,6 +339,10 @@ def generate_tex(paths: list[Path], settings: dict | None = None) -> str:
                 col = label_color or (lv.color if lv.color != "sharedcolor" else "black")
                 w(rf"\node[text={col}] at (axis cs:{_num((a + b) / 2)},{_num(lv.y_text)}) "
                   rf"{{\normalsize {lv.text}}};")
+    if arrow_tex:
+        w("")
+        w("% Delta G arrows")
+        out.extend(arrow_tex)
     if st["legend"]:
         w("")
         w("% Legend")
@@ -347,6 +354,99 @@ def generate_tex(paths: list[Path], settings: dict | None = None) -> str:
     w(r"\end{tikzpicture}")
     w(r"\end{document}")
     return "\n".join(out) + "\n"
+
+
+def _arrows_tex(paths, lay, st, bar, xmin, xmax):
+    """TikZ lines for the ΔG‡/ΔG arrows and the x extent they need."""
+    from .arrows import ArrowPoint, parse_arrows
+    pts = [[ArrowPoint(q.label, q.value, q.step) for q in p.points] for p in paths]
+    arrows = parse_arrows(st.get("arrows") or "", pts, [p.name or None for p in paths])
+    if not arrows:
+        return [], xmax
+    font_cm = st["font_pt"] / PT_PER_CM
+    per_x = (xmax - xmin) / st["width_cm"]
+    per_y = (lay.ymax - lay.ymin) / st["height_cm"]
+    h = 1.3 * font_cm * per_y
+    bar_t = st["bar_width_pt"] / PT_PER_CM * per_y
+
+    def x0(step):
+        return 1 + step * STEP
+
+    obstacles = [(x0(lv.step) - 1, x0(lv.step) + bar + 1, lv.value - bar_t, lv.value + bar_t)
+                 for lv in lay.levels]
+    for lv in lay.levels:
+        if lv.text:
+            half = 0.5 * _visible_len(lv.text) * 0.6 * font_cm * per_x
+            c = x0(lv.step) + bar / 2
+            obstacles.append((c - half, c + half, lv.y_text - h / 2, lv.y_text + h / 2))
+    gap = 0.07 * STEP
+    pad = 0.15 * font_cm * per_x
+    # pass 1: arrow positions (arrows over the same energy range are set side by side,
+    # leaving room for the text) and their guide lines
+    placed, used = [], []
+    for ar in arrows:
+        p = paths[ar.path]
+        a, b = p.points[ar.i_from], p.points[ar.i_to]
+        lo, hi = sorted((a.value, b.value))
+        right = ar.side == "right"
+        d = b.value - a.value
+        num = f"{d:.{st['decimals']}f}"
+        if float(num) == 0:
+            num = f"{0:.{st['decimals']}f}"
+        sym = r"\Delta G^{\ddagger}" if ar.barrier else r"\Delta G"
+        tw = (len(f"dG = {num}") * 0.55 + 0.4) * font_cm * per_x
+        xa = x0(b.step) + bar + gap if right else x0(b.step) - gap
+        moved = True
+        while moved:
+            moved = False
+            for (u0, u1, ul, uh) in used:
+                if lo < uh and ul < hi and u0 - 0.02 * STEP <= xa <= u1 + 0.02 * STEP:
+                    xa = u1 + 0.12 * STEP if right else u0 - 0.12 * STEP
+                    moved = True
+        used.append((xa - tw - pad, xa, lo, hi) if not right else (xa, xa + pad + tw, lo, hi))
+        guides = []
+        for q in (a, b):
+            if not (x0(q.step) <= xa <= x0(q.step) + bar):
+                end = x0(q.step) + bar if xa > x0(q.step) + bar else x0(q.step)
+                guides.append((end, xa, q.value))
+                obstacles.append((min(end, xa), max(end, xa), q.value - bar_t, q.value + bar_t))
+        obstacles.append((xa - 0.2 * pad, xa + 0.2 * pad, lo, hi))
+        placed.append((ar, p, a, b, xa, right, rf"${sym} = {num}$", tw, guides))
+
+    # pass 2: text of each arrow, slid along the arrow to a free spot
+    out, x_need, texts = [], xmax, []
+    for ar, p, a, b, xa, right, text, tw, guides in placed:
+        def rect(y, east):
+            xs = (xa + pad, xa + pad + tw) if east else (xa - pad - tw, xa - pad)
+            return xs + (y - h / 2, y + h / 2)
+
+        def free(r):
+            return not any(r[0] < o1 and o0 < r[1] and r[2] < oh and ol < r[3]
+                           for (o0, o1, ol, oh) in obstacles + texts)
+
+        choice = None
+        for east in ((True, False) if right else (False, True)):
+            for f in (0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.12, 0.88):
+                y = a.value + f * (b.value - a.value)
+                if free(rect(y, east)):
+                    choice = (y, east)
+                    break
+            if choice:
+                break
+        y, east = choice or ((a.value + b.value) / 2, right)
+        r = rect(y, east)
+        texts.append(r)
+        x_need = max(x_need, r[1] + 0.02 * STEP)
+        col = f"path{p.index}"
+        for end, x1, g in guides:      # dotted guides from the bar ends to the arrow
+            out.append(rf"\draw[{col}, densely dotted, line width=0.6pt] "
+                       rf"(axis cs:{_num(end)},{_num(g)}) -- (axis cs:{_num(x1)},{_num(g)});")
+        out.append(rf"\draw[{col}, <->, >=stealth, line width=0.8pt] "
+                   rf"(axis cs:{_num(xa)},{_num(a.value)}) -- (axis cs:{_num(xa)},{_num(b.value)});")
+        anchor, shift = ("west", "3pt") if east else ("east", "-3pt")
+        out.append(rf"\node[{col}, anchor={anchor}, xshift={shift}, fill=white, inner sep=1pt] "
+                   rf"at (axis cs:{_num(xa)},{_num(y)}) {{\normalsize {text}}};")
+    return out, x_need
 
 
 def _shared_rgb(st):

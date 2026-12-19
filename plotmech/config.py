@@ -98,8 +98,8 @@ UNIT_TO_KCAL = {
 }
 
 UNIT_LABEL = {
-    "kcal/mol": r"kcal mol$^{-1}$",
-    "kj/mol": r"kJ mol$^{-1}$",
+    "kcal/mol": r"kcal$\,\cdot\,$mol$^{-1}$",
+    "kj/mol": r"kJ$\,\cdot\,$mol$^{-1}$",
     "ev": "eV",
 }
 

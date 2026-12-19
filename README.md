@@ -233,8 +233,8 @@ reaction steps and paths**, and compiles it to PDF.
   you click *Revert to generated*.
 * **Settings** (per sheet): figure size, y range and ticks, decimals, font size,
   bar and connector style, label colour, merging of identical levels (e.g. the
-  common reference state, drawn as one black bar labelled RC₀ RC₁ RC₂), and the
-  legend.
+  common reference state, drawn as one black bar labelled RC₀ RC₁ RC₂), the
+  legend, and **ΔG‡ arrows** (see [ΔG‡ arrows](#δg-arrows)).
 * **Files**: opens `.xlsx`, `.ods`, `.numbers` and `.csv`, and saves as
   **`.xlsx`, `.ods` or `.numbers`** (choose the format in *Save As*; a file
   opened in one of these formats is saved back in the same format). Values are
@@ -263,6 +263,7 @@ gibbsapp                      # start the app; or: python -m gibbsapp [file.xlsx
 gibbsapp-cli data.xlsx        # PDF of the first sheet, without the GUI
 gibbsapp-cli data.ods --sheet Sheet2 -o fig.pdf --tex fig.tex
 gibbsapp-cli data.xlsx --all  # one PDF per sheet
+gibbsapp-cli data.xlsx -b auto -b "R - P"   # with ΔG‡/ΔG arrows
 ```
 
 ---
@@ -281,7 +282,12 @@ python3 plotMech.py mech.ods            # -> mech.pdf
 python3 plotMech.py mech.numbers -o mech.pdf mech.png
 python3 plotMech.py mech.xlsx --watch   # re-render whenever the sheet is saved
 python3 plotMech.py mech.ods -s style.connector=smooth
+python3 plotMech.py mech.ods -b auto    # ΔG‡ arrow for the largest barrier of every path
+python3 plotMech.py mech.ods -b "mechA: A - B" -b "mechA: A - D left"
 ```
+
+The arrows can also be kept in the style file (`barriers: [auto, "mechA: A - B"]`);
+see [ΔG‡ arrows](#δg-arrows).
 
 Append `*` to a label to mark a transition state. If one label needs a manual
 fix, put it in a style file (`--style fix.yaml`); the fix survives every
@@ -388,6 +394,28 @@ survives every re-render.
 ---
 
 ## Shared information
+
+### ΔG‡ arrows
+
+Gibbs Profile and plotMech.py can draw a vertical double arrow with its value
+(ΔG‡ = 23.4 or ΔG = −18.8) between two levels, with dotted guides from the
+bars, like plotmech's `barrier` annotation. The arrows are given one per line
+(Gibbs Profile: *ΔG‡ arrows* field in Settings, saved with the sheet;
+`gibbsapp-cli -b`; plotMech.py: `-b` or `barriers:` in the style file):
+
+| Specification | Arrow |
+|---|---|
+| `auto` | the largest barrier of every path: max(G_j − G_i) over earlier i and later j |
+| `auto mechA` | the same for one path (name from row 1, or its number 1, 2, …) |
+| `INT1 - TS2` | between two points, by their labels (the dash needs spaces around it; `->` also works), so `TS1-B` stays one label |
+| `mechB: INT1 - TS2` | the same when a label occurs in several paths |
+| `… left` / `… right` | optional last word: side of the upper point on which the arrow is drawn (default right) |
+
+The symbol is ΔG‡ when the upper point is a transition state (label marked
+with `*` in plotMech.py, label starting with "TS", or a local maximum of the
+path) and ΔG otherwise. Arrows over the same energy range are set side by side,
+and their text is moved along the arrow to a place where it covers no bar or
+label.
 
 ### Fonts and LaTeX
 
