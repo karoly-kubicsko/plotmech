@@ -19,8 +19,8 @@ plotmech = "plotmech.cli:main"
 gibbsapp = "gibbsapp.main:main"
 
 [tool.setuptools]
-packages = ["plotmech", "gibbsapp"]
+packages = ["plotmech", "gibbsapp", "gibbsapp.resources"]
 
 [tool.setuptools.package-data]
 plotmech = ["template.yaml"]
-gibbsapp = ["resources/*.png"]
+"gibbsapp.resources" = ["*.png"]
