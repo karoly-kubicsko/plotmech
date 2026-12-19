@@ -19,7 +19,34 @@ need manual editing in Inkscape.
 
 ## Installation
 
-The three programs are installed separately:
+### What you get
+
+There are **two installs**, from the same cloned folder:
+
+* **Gibbs Profile.app** (on Linux: a program folder): the desktop app you
+  double-click. Built with `packaging/build_app.sh`; it has no terminal
+  command.
+* **The Python package** (`pip install -e .` into `.venv`), which gives three
+  terminal commands:
+  * `gibbsapp`: Gibbs Profile from the terminal. It is **one** command;
+    `build` is a word added after it, as in `git commit`:
+
+    | You type | What happens |
+    |---|---|
+    | `gibbsapp` | opens the Gibbs Profile window |
+    | `gibbsapp data.xlsx` | opens the window with that workbook |
+    | `gibbsapp build data.xlsx` | makes `data.pdf` without opening a window |
+    | `gibbsapp build data.xlsx -b auto -o fig.pdf` | the same, with ΔG‡ arrows and your own file name |
+
+    The window needs `pip install -e ".[app]"` (Qt); `gibbsapp build` works
+    without it. (Older versions had a separate `gibbsapp-cli` command; it is
+    now `gibbsapp build`.)
+  * `python3 plotMech.py`: spreadsheet → matplotlib figure.
+  * `plotmech`: YAML file → matplotlib figure.
+
+### Overview
+
+The two installs are independent:
 
 | Program | How it is installed | Contains the others? |
 |---|---|---|
