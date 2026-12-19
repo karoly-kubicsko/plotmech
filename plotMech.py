@@ -43,7 +43,9 @@ import yaml  # noqa: E402
 from plotmech import ProfilePlot  # noqa: E402
 from plotmech.config import ProfileError, apply_overrides, deep_merge, normalise  # noqa: E402
 from plotmech.spreadsheet import read_spreadsheet  # noqa: E402
+from plotmech.render import NAMED_COLORS  # noqa: E402
 from gibbsapp.arrows import ArrowError, ArrowPoint, parse_arrows  # noqa: E402
+from gibbsapp.colors import parse_color  # noqa: E402
 
 # Look of the original plotMech.py (10x5 in, LaTeX, thick round bars, dashed connectors)
 CLASSIC_STYLE = {
@@ -58,6 +60,20 @@ CLASSIC_STYLE = {
               "label_pad": 4, "label_gap": 0.5},
     "legend": {"show": False},
 }
+
+
+def sheet_color(spec):
+    """Colour cell -> matplotlib colour: classic names, matplotlib names, '#rrggbb',
+    'R,G,B' and every Gibbs Profile colour name (e.g. light_cyan)."""
+    if not spec or spec in NAMED_COLORS:
+        return spec
+    from matplotlib.colors import is_color_like
+    if is_color_like(spec):
+        return spec
+    try:
+        return "#%02x%02x%02x" % parse_color(spec)
+    except ValueError:
+        raise ProfileError(f"unknown colour '{spec}' (use a name, 'R,G,B' or #rrggbb)") from None
 
 
 def barrier_annotations(pathways: list[dict], specs: list[str]) -> list[dict]:
@@ -77,6 +93,8 @@ def build_profile(sheet: Path, style_file: Path | None, overrides: list[str],
     raw = dict(CLASSIC_STYLE)
     user = {}
     raw["pathways"] = read_spreadsheet(sheet)
+    for pw in raw["pathways"]:          # same colour names / R,G,B as Gibbs Profile
+        pw["color"] = sheet_color(pw["color"])
     per_point = {}
     if style_file:
         with open(style_file, encoding="utf-8") as fh:
