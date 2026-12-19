@@ -1,0 +1,47 @@
+name: Build
+
+# Every push builds the app (see build-app.yml). Every build of main is published
+# as the GitHub Release of its version (tag v<version>, version from
+# gibbsapp/__init__.py); a later build of the same version replaces the files and
+# moves the tag to its commit. Other branches only build.
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    uses: ./.github/workflows/build-app.yml
+    with:
+      ref: ${{ github.sha }}
+
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: gibbs-*
+          merge-multiple: true
+          path: assets
+      - name: Publish as a GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(python3 -c 'import re; print(re.search(r"__version__\s*=\s*\"([^\"]+)\"", open("gibbsapp/__init__.py").read()).group(1))')
+          TAG="v$VERSION"
+          ls -l assets
+          TITLE="Gibbs Profile $VERSION"
+          NOTES=$(python3 .github/release_notes.py "$VERSION" "$GITHUB_SHA")
+          if gh release view "$TAG" > /dev/null 2>&1 \
+             || ! gh release create "$TAG" assets/* --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES" --latest; then
+            git tag -f "$TAG" "$GITHUB_SHA"
+            git push -f origin "refs/tags/$TAG"
+            gh release upload "$TAG" assets/* --clobber
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" --latest
+          fi
+          echo "Release: $(gh release view "$TAG" --json url --jq .url)"

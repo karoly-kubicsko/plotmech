@@ -1,0 +1,46 @@
+name: Releases
+
+# Builds and publishes the earlier versions of Gibbs Profile as GitHub Releases
+# (tag v<version>) from their commits. Runs when this file changes or by hand;
+# on main the missing releases are created (existing ones are left alone), on
+# other branches the apps are only built. New versions are published by build.yml.
+#
+# 1.0 = a5076422c55a (merge of PR #8): the app before the ΔG‡ arrows and the
+#       kcal·mol⁻¹ axis label of plotmech.
+
+on:
+  push:
+    paths:
+      - ".github/workflows/releases.yml"
+  workflow_dispatch:
+
+jobs:
+  build-1-0:
+    uses: ./.github/workflows/build-app.yml
+    with:
+      ref: a5076422c55adc3d9b546599d3bc4d5c0d555e68
+
+  publish-1-0:
+    needs: build-1-0
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: gibbs-*
+          merge-multiple: true
+          path: assets
+      - name: Create release v1.0
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          SHA=a5076422c55adc3d9b546599d3bc4d5c0d555e68
+          if gh release view v1.0 > /dev/null 2>&1; then echo "v1.0 exists, left alone"; exit 0; fi
+          ls -l assets
+          NOTES=$(python3 .github/release_notes.py 1.0 "$SHA")
+          gh release create v1.0 assets/* --target "$SHA" --title "Gibbs Profile 1.0" --notes "$NOTES" --latest=false \
+            || gh release view v1.0 > /dev/null
+          echo "Release: $(gh release view v1.0 --json url --jq .url)"
