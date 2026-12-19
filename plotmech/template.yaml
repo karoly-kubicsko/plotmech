@@ -10,7 +10,7 @@ figure:
   dpi: 300                  # for PNG output
 
 axes:
-  ylabel: null              # null -> "ΔG / kcal mol⁻¹"
+  ylabel: null              # null -> "ΔG / kcal·mol⁻¹"
   xlabel: Reaction coordinate
   ylim: null                # e.g. [-30, 30]; null = automatic (fits all labels)
   spines: [left]

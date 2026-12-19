@@ -21,6 +21,9 @@ def main(argv=None) -> int:
     ap.add_argument("--sheet", help="sheet name (default: first)")
     ap.add_argument("-o", "--output", help="PDF output (default: <input>.pdf or <input>_<sheet>.pdf)")
     ap.add_argument("--tex", help="also write the LaTeX source here")
+    ap.add_argument("-b", "--arrow", action="append", default=[], metavar="SPEC",
+                    help="ΔG‡/ΔG arrow: 'auto', 'auto <path>', 'INT1 - TS2', '<path>: A - B' "
+                         "(optional last word left/right); repeatable, replaces the saved ones")
     ap.add_argument("--all", action="store_true", help="build every sheet")
     args = ap.parse_args(argv)
     try:
@@ -30,7 +33,10 @@ def main(argv=None) -> int:
         if sheets[0] is None:
             raise SheetError(f"no sheet named '{args.sheet}'")
         for sh in sheets:
-            tex = sh.manual_tex or tex_from_grid(sh.grid, sh.settings)
+            settings = dict(sh.settings)
+            if args.arrow:
+                settings["arrows"] = "\n".join(args.arrow)
+            tex = sh.manual_tex or tex_from_grid(sh.grid, settings)
             stem = Path(args.input).with_suffix("")
             out = Path(args.output) if (args.output and not args.all) else (
                 stem.with_name(f"{stem.name}_{sh.name}.pdf") if len(book.sheets) > 1 else stem.with_suffix(".pdf"))

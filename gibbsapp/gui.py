@@ -337,6 +337,19 @@ class SettingsPanel(QWidget):
         yl.editingFinished.connect(lambda: self._set("ylabel", yl.text()))
         self.w["ylabel"] = yl
         form.addRow("y label (LaTeX)", yl)
+        ar = QPlainTextEdit()
+        ar.setPlaceholderText("auto\nINT1 - TS2\npath 1: RC - PC left")
+        ar.setToolTip(
+            "Vertical ΔG‡/ΔG arrows, one per line:\n"
+            "  auto              largest barrier of every path\n"
+            "  auto <path>       largest barrier of one path (name or number)\n"
+            "  A - B             between two points (labels; spaces around '-', or '->')\n"
+            "  <path>: A - B     when labels are not unique\n"
+            "  … left / right    optional side of the arrow")
+        ar.setFixedHeight(70)
+        ar.textChanged.connect(lambda: self._set("arrows", ar.toPlainText().strip()))
+        self.w["arrows"] = ar
+        form.addRow("ΔG‡ arrows", ar)
         reset = QPushButton("Reset to defaults")
         reset.clicked.connect(self._reset)
         form.addRow("", reset)
@@ -377,6 +390,9 @@ class SettingsPanel(QWidget):
                 w.setCurrentText(str(v))
             elif isinstance(w, QCheckBox):
                 w.setChecked(bool(v))
+            elif isinstance(w, QPlainTextEdit):
+                if w.toPlainText() != (v or ""):
+                    w.setPlainText(v or "")
             elif isinstance(w, QLineEdit):
                 w.setText(str(v))
         self._loading = False

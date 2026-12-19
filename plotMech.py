@@ -21,6 +21,11 @@ other). Single labels can be adjusted in an optional YAML style file, e.g.
     pathways_overrides:
       mechA:
         B: {name_position: below, offset: {energy: [0, -3]}}
+
+ΔG‡ arrows (vertical double arrow with the value):
+    python3 plotMech.py file.ods -b auto          # largest barrier of every path
+    python3 plotMech.py file.ods -b "INT1 - TS2" -b "mechB: A - P left"
+or in the style file:  barriers: [auto, "mechA: B - C"]
 """
 from __future__ import annotations
 
@@ -38,6 +43,9 @@ import yaml  # noqa: E402
 from plotmech import ProfilePlot  # noqa: E402
 from plotmech.config import ProfileError, apply_overrides, deep_merge, normalise  # noqa: E402
 from plotmech.spreadsheet import read_spreadsheet  # noqa: E402
+from plotmech.render import NAMED_COLORS  # noqa: E402
+from gibbsapp.arrows import ArrowError, ArrowPoint, parse_arrows  # noqa: E402
+from gibbsapp.colors import parse_color  # noqa: E402
 
 # Look of the original plotMech.py (10x5 in, LaTeX, thick round bars, dashed connectors)
 CLASSIC_STYLE = {
@@ -54,9 +62,39 @@ CLASSIC_STYLE = {
 }
 
 
-def build_profile(sheet: Path, style_file: Path | None, overrides: list[str]) -> dict:
+def sheet_color(spec):
+    """Colour cell -> matplotlib colour: classic names, matplotlib names, '#rrggbb',
+    'R,G,B' and every Gibbs Profile colour name (e.g. light_cyan)."""
+    if not spec or spec in NAMED_COLORS:
+        return spec
+    from matplotlib.colors import is_color_like
+    if is_color_like(spec):
+        return spec
+    try:
+        return "#%02x%02x%02x" % parse_color(spec)
+    except ValueError:
+        raise ProfileError(f"unknown colour '{spec}' (use a name, 'R,G,B' or #rrggbb)") from None
+
+
+def barrier_annotations(pathways: list[dict], specs: list[str]) -> list[dict]:
+    """ΔG‡/ΔG arrows ('auto', 'INT1 - TS2', 'mechB: A - C', ...) as plotmech annotations."""
+    pts = [[ArrowPoint(str(p["name"]), p["G"], p["x"], p.get("ts", False)) for p in pw["points"]]
+           for pw in pathways]
+    try:
+        arrows = parse_arrows(specs, pts, [pw["name"] for pw in pathways])
+    except ArrowError as exc:
+        raise ProfileError(str(exc)) from None
+    return [{"type": "barrier", "pathway": a.path, "from": a.i_from, "to": a.i_to,
+             "side": a.side, "symbol": "barrier" if a.barrier else "delta"} for a in arrows]
+
+
+def build_profile(sheet: Path, style_file: Path | None, overrides: list[str],
+                  barriers: list[str] | None = None) -> dict:
     raw = dict(CLASSIC_STYLE)
+    user = {}
     raw["pathways"] = read_spreadsheet(sheet)
+    for pw in raw["pathways"]:          # same colour names / R,G,B as Gibbs Profile
+        pw["color"] = sheet_color(pw["color"])
     per_point = {}
     if style_file:
         with open(style_file, encoding="utf-8") as fh:
@@ -68,6 +106,12 @@ def build_profile(sheet: Path, style_file: Path | None, overrides: list[str]) ->
             extra = per_point.get(pw["name"], {}).get(pt["name"])
             if extra:
                 pt.update(extra)
+    arrows = list(barriers or [])
+    if style_file and user.get("barriers"):
+        b = raw.pop("barriers")
+        arrows = ([b] if isinstance(b, str) else list(b)) + arrows
+    raw.pop("barriers", None)
+    raw["annotations"] = list(raw.get("annotations") or []) + barrier_annotations(raw["pathways"], arrows)
     raw = apply_overrides(raw, overrides)
     cfg = normalise(raw)
     cfg["_base_dir"] = str(sheet.resolve().parent)
@@ -77,7 +121,8 @@ def build_profile(sheet: Path, style_file: Path | None, overrides: list[str]) ->
 def render_once(args) -> list[Path]:
     sheet = Path(args.input)
     outputs = [Path(o) for o in args.output] if args.output else [sheet.with_suffix(".pdf")]
-    plot = ProfilePlot(build_profile(sheet, Path(args.style) if args.style else None, args.set))
+    plot = ProfilePlot(build_profile(sheet, Path(args.style) if args.style else None, args.set,
+                                     args.barrier))
     try:
         return plot.save(outputs)
     finally:
@@ -91,6 +136,9 @@ def main(argv=None) -> int:
     ap.add_argument("--style", help="optional YAML file with style settings / per-label adjustments")
     ap.add_argument("-s", "--set", action="append", default=[], metavar="KEY=VALUE",
                     help="override one setting, e.g. style.connector=smooth")
+    ap.add_argument("-b", "--barrier", action="append", default=[], metavar="SPEC",
+                    help="ΔG‡/ΔG arrow: 'auto' (largest barrier of every path), 'auto mechA', "
+                         "'INT1 - TS2', 'mechB: A - C', optional last word left/right; repeatable")
     ap.add_argument("--watch", action="store_true", help="re-render whenever the input/style changes")
     args = ap.parse_args(argv)
 
