@@ -148,3 +148,12 @@ def test_ods_settings_sheet_is_hidden(tmp_path):
               if any(c.getAttribute("display") == "false" for c in st.childNodes)}
     tables = {t.getAttribute("name"): t.getAttribute("stylename") for t in doc.spreadsheet.getElementsByType(Table)}
     assert tables["_gibbsapp"] in hidden and tables["S"] not in hidden
+
+
+@needs_latex
+def test_gibbsapp_build_command(tmp_path, capsys):
+    from gibbsapp.main import main
+    p = save(Workbook([Sheet("S", example_grid())]), tmp_path / "d.ods")
+    assert main(["build", str(p), "-b", "auto 1", "-o", str(tmp_path / "x.pdf")]) == 0
+    assert (tmp_path / "x.pdf").exists()
+    assert main(["--help"]) == 0 and "gibbsapp build" in capsys.readouterr().out

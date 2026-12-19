@@ -19,12 +19,39 @@ need manual editing in Inkscape.
 
 ## Installation
 
-The three programs are installed separately:
+### What you get
+
+There are **two installs**, from the same cloned folder:
+
+* **Gibbs Profile.app** (on Linux: a program folder): the desktop app you
+  double-click. Built with `packaging/build_app.sh`; it has no terminal
+  command.
+* **The Python package** (`pip install -e .` into `.venv`), which gives three
+  terminal commands:
+  * `gibbsapp`: Gibbs Profile from the terminal. It is **one** command;
+    `build` is a word added after it, as in `git commit`:
+
+    | You type | What happens |
+    |---|---|
+    | `gibbsapp` | opens the Gibbs Profile window |
+    | `gibbsapp data.xlsx` | opens the window with that workbook |
+    | `gibbsapp build data.xlsx` | makes `data.pdf` without opening a window |
+    | `gibbsapp build data.xlsx -b auto -o fig.pdf` | the same, with ΔG‡ arrows and your own file name |
+
+    The window needs `pip install -e ".[app]"` (Qt); `gibbsapp build` works
+    without it. (Older versions had a separate `gibbsapp-cli` command; it is
+    now `gibbsapp build`.)
+  * `python3 plotMech.py`: spreadsheet → matplotlib figure.
+  * `plotmech`: YAML file → matplotlib figure.
+
+### Overview
+
+The two installs are independent:
 
 | Program | How it is installed | Contains the others? |
 |---|---|---|
 | Gibbs Profile | built once into a stand-alone app (`Gibbs Profile.app` on macOS, a program folder on Linux) by `packaging/build_app.sh` | no: it bundles only its own code, Python and Qt |
-| plotmech and plotMech.py | one Python package, installed with `pip` into a virtual environment `.venv` in the cloned folder | plotMech.py *is* part of plotmech: one install gives both |
+| plotmech, plotMech.py and the `gibbsapp` command | one Python package, installed with `pip` into a virtual environment `.venv` in the cloned folder | one install gives all three command-line tools; `gibbsapp build` (Gibbs Profile without the window) needs no Qt |
 
 Both use the same cloned folder, and either can be installed without the
 other. Python ≥ 3.9 is required. LaTeX is required for Gibbs Profile and
@@ -112,7 +139,9 @@ alias plotMech="$HOME/Documents/plotmech/.venv/bin/python $HOME/Documents/plotme
 ```
 
 Then `plotmech render my_reaction.yaml` and `plotMech mech.ods` work in any
-folder. The install is *editable*: `git -C ~/Documents/plotmech pull` updates
+folder. The `gibbsapp` command is installed the same way (`~/Documents/plotmech/.venv/bin/gibbsapp`;
+alias it like `plotmech` if you want); `gibbsapp build data.xlsx` makes the PDF without
+the window. The install is *editable*: `git -C ~/Documents/plotmech pull` updates
 both immediately. Keep `.venv` when cleaning up after an app build (only
 `.build-venv`, `build` and `dist` can be deleted).
 
@@ -300,17 +329,17 @@ On macOS 26 (Tahoe) the window uses Apple's *Liquid Glass* material
 rounded cards and capsule buttons. On Linux the same layout is drawn opaque.
 `GIBBSAPP_NO_GLASS=1` turns the glass off.
 
-### Command line (`gibbsapp-cli`) and running from source
+### Command line (`gibbsapp build`) and running from source
 
 With the Python package installed (see [plotmech and plotMech.py](#installation),
 plus `pip install -e ".[app]"` for the window):
 
 ```bash
-gibbsapp                      # start the app; or: python -m gibbsapp [file.xlsx]
-gibbsapp-cli data.xlsx        # PDF of the first sheet, with its saved settings
-gibbsapp-cli data.ods --sheet Sheet2 -o fig.pdf --tex fig.tex
-gibbsapp-cli data.xlsx --all  # one PDF per sheet
-gibbsapp-cli data.xlsx -b auto -b "R - P"   # ΔG‡/ΔG arrows (replace the saved ones)
+gibbsapp [data.xlsx]                # open the window (needs the "app" extra)
+gibbsapp build data.xlsx            # PDF of the first sheet, with its saved settings
+gibbsapp build data.ods --sheet Sheet2 -o fig.pdf --tex fig.tex
+gibbsapp build data.xlsx --all      # one PDF per sheet
+gibbsapp build data.xlsx -b auto -b "R - P"   # ΔG‡/ΔG arrows (replace the saved ones)
 ```
 
 ---
@@ -498,7 +527,7 @@ or label.
 
 | Program | Where |
 |---|---|
-| Gibbs Profile | *ΔG‡ arrows* box in Settings (saved with the sheet); `gibbsapp-cli -b SPEC` |
+| Gibbs Profile | *ΔG‡ arrows* box in Settings (saved with the sheet); `gibbsapp build -b SPEC` |
 | plotMech.py | `-b SPEC` (repeatable) or `barriers:` in the style file |
 | plotmech | `annotations: [{type: barrier, pathway: 0, from: INT1, to: TS2}]` (see [Annotations](#annotations)) |
 

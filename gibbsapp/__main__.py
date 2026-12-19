@@ -1,5 +1,5 @@
 import sys
 
-from .gui import main
+from .main import main
 
 sys.exit(main())
