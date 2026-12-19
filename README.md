@@ -1,6 +1,8 @@
 # plotmech: Gibbs free-energy profiles without post-editing
 
-<img src="Icon/AppIcon.png" alt="Gibbs Profile app icon" width="256">
+<p align="center">
+  <img src="Icon/AppIcon.png" alt="Gibbs Profile app icon" width="512">
+</p>
 
 This repository contains three programs that draw Gibbs free-energy profiles
 with every label and value already in its place, so the figures no longer
@@ -59,6 +61,26 @@ Both use the same cloned folder, and either can be installed without the
 other. Python ≥ 3.9 is required. LaTeX is required for Gibbs Profile and
 optional for plotmech/plotMech.py (without it they use matplotlib's own
 Computer Modern fonts; see [Fonts and LaTeX](#fonts-and-latex)).
+
+### Download the app (no build needed)
+
+Ready-made apps are on the
+[Releases page](https://github.com/karoly-kubicsko/plotmech/releases): for each
+version a zip for Intel Macs (`…-macOS-x86_64.zip`), one for Apple silicon Macs
+(`…-macOS-arm64.zip`) and a Linux archive (`…-Linux-x86_64.tar.gz`). They are
+built by GitHub Actions from the version's commit (see [Versions](#versions)).
+LaTeX is still needed (MacTeX / TeX Live), as below.
+
+* **macOS**: unzip, move `Gibbs Profile.app` to Applications. The app is
+  ad-hoc signed, not notarised, so the first start is blocked: open it once,
+  then choose **System Settings → Privacy & Security → Open Anyway**, or run
+  `xattr -dr com.apple.quarantine "/Applications/Gibbs Profile.app"`.
+* **Linux**: `tar -xzf Gibbs-Profile-<version>-Linux-x86_64.tar.gz`, then run
+  `Gibbs Profile/Gibbs Profile` (or move the folder to `~/.local/opt/gibbs-profile`,
+  see [Linux](#linux)).
+
+The command-line tools (`gibbsapp build`, plotMech.py, plotmech) are not in
+these downloads; install the Python package for them, as below.
 
 ### macOS
 
@@ -533,6 +555,26 @@ side (`name_position`) or nudge it (`offset`). The fix stays in the YAML and
 survives every re-render.
 
 ---
+
+## Versions
+
+Versions of the Gibbs Profile app (the Python tools in the same repository change along with it):
+
+| Version | Release (Git tag) | Changes |
+|---|---|---|
+| 2.0 | [`v2.0`](https://github.com/karoly-kubicsko/plotmech/releases/tag/v2.0) | ΔG‡/ΔG arrows (Settings → *ΔG‡ arrows*: `auto` = largest barrier of each path, or between two labels); new app icon; one command `gibbsapp` (window) and `gibbsapp build` (PDF without the window, replaces `gibbsapp-cli`). In the repository also: ΔG‡ arrows in plotMech.py, `kcal·mol⁻¹` axis label in plotmech. |
+| 1.0 | [`v1.0`](https://github.com/karoly-kubicsko/plotmech/releases/tag/v1.0) | First version: spreadsheet with several sheets → pgfplots/TikZ figure compiled to PDF with live preview; editable LaTeX; per-sheet settings; opens and saves `.xlsx`, `.ods`, `.numbers`; automatic label placement; Liquid Glass window on macOS. |
+
+The installed app's version is shown under **Gibbs Profile → About Gibbs Profile**
+(Linux: **Help → About**). Every build of `main` is published by GitHub Actions
+(`.github/workflows/build.yml`) as the release of the version in
+`gibbsapp/__init__.py`; earlier versions are built from their commits by
+`.github/workflows/releases.yml`. To build a version yourself, check out its tag:
+
+```bash
+git clone --branch v1.0 https://github.com/karoly-kubicsko/plotmech.git ~/plotmech-1.0
+bash ~/plotmech-1.0/packaging/build_app.sh
+```
 
 ## Shared information
 

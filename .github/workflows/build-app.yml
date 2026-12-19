@@ -1,0 +1,93 @@
+name: Build Gibbs Profile (reusable)
+
+# Builds Gibbs Profile with packaging/build_app.sh from the commit `ref` on three
+# machines, starts the built app once to check that it runs, and uploads it as
+# an artifact:
+#   gibbs-macOS-arm64   Gibbs-Profile-<version>-macOS-arm64.zip   (Apple silicon)
+#   gibbs-macOS-x86_64  Gibbs-Profile-<version>-macOS-x86_64.zip  (Intel Macs)
+#   gibbs-Linux-x86_64  Gibbs-Profile-<version>-Linux-x86_64.tar.gz
+# A PyInstaller app contains a Python for one processor type, hence two Mac builds.
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: commit to build
+        required: true
+        type: string
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: macos-latest,    platform: macOS-arm64}
+          - {runner: macos-15-intel,  platform: macOS-x86_64}
+          - {runner: ubuntu-22.04,    platform: Linux-x86_64}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Linux libraries for Qt
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libxkbcommon-x11-0 libxcb-cursor0 libfontconfig1
+
+      - name: Version
+        id: v
+        run: |
+          VERSION=$(python3 -c 'import re; print(re.search(r"__version__\s*=\s*\"([^\"]+)\"", open("gibbsapp/__init__.py").read()).group(1))')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Gibbs Profile $VERSION from $(git rev-parse HEAD) on ${{ matrix.platform }}"
+
+      - name: Build
+        run: PYTHON=python bash packaging/build_app.sh
+
+      - name: Inspect and smoke test (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          APP="dist/Gibbs Profile.app"
+          EXE="$APP/Contents/MacOS/Gibbs Profile"
+          plutil -p "$APP/Contents/Info.plist"
+          lipo -archs "$EXE"
+          codesign --verify --deep "$APP" && echo "signature ok"
+          ls "$APP/Contents/Resources"
+          "$EXE" > app.log 2>&1 &
+          pid=$!
+          sleep 12
+          kill -0 "$pid"                       # still running = started fine
+          kill "$pid"; wait "$pid" || true
+          cat app.log
+
+      - name: Smoke test (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          QT_QPA_PLATFORM=offscreen "dist/Gibbs Profile/Gibbs Profile" > app.log 2>&1 &
+          pid=$!
+          sleep 12
+          kill -0 "$pid"
+          kill "$pid"; wait "$pid" || true
+          cat app.log
+
+      - name: Package
+        run: |
+          NAME="Gibbs-Profile-${{ steps.v.outputs.version }}-${{ matrix.platform }}"
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            # ditto keeps the executable bits and the code signature intact
+            ditto -c -k --keepParent "dist/Gibbs Profile.app" "$NAME.zip"
+          else
+            tar -C dist -czf "$NAME.tar.gz" "Gibbs Profile"
+          fi
+          ls -l Gibbs-Profile-*
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gibbs-${{ matrix.platform }}
+          path: Gibbs-Profile-*
+          if-no-files-found: error
