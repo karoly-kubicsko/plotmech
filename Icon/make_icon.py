@@ -90,17 +90,13 @@ def draw_body():
         for i in range(len(xs) - 1):
             dashed(draw, ((xs[i] + half) * n, Y(gs[i])), ((xs[i + 1] - half) * n, Y(gs[i + 1])),
                    colour + (235,), int(0.012 * n), 0.028 * n, 0.020 * n)
-        for x, g in list(zip(xs, gs))[1:]:
+        for x, g in zip(xs, gs):
             draw.line([((x - half) * n, Y(g)), ((x + half) * n, Y(g))],
                       fill=colour + (255,), width=bar_w)
 
-    # common start level (merged, as in the app)
-    draw.line([((xs[0] - half) * n, Y(0.0)), ((xs[0] + half) * n, Y(0.0))],
-              fill=(245, 248, 255, 255), width=bar_w)
-
     # ΔG‡ double arrow from the reactant level to the highest transition state,
     # with dotted guides, as drawn by the app.
-    xa = (xs[1] + half + 0.075) * n
+    xa = (xs[1] + half + 0.06) * n
     y_lo, y_hi = Y(0.0), Y(0.95)
     white = (255, 255, 255, 240)
     for y, x_from in ((y_lo, (xs[0] + half) * n), (y_hi, (xs[1] + half) * n)):
@@ -109,12 +105,7 @@ def draw_body():
             draw.ellipse([x - 0.004 * n, y - 0.004 * n, x + 0.004 * n, y + 0.004 * n], fill=(255, 255, 255, 170))
             x += 0.022 * n
     head = 0.045 * n
-    halo = (8, 30, 50, 255)
-    draw.line([(xa, y_lo - head * 0.8), (xa, y_hi + head * 0.8)], fill=halo, width=int(0.034 * n))
-    for y, s in ((y_hi, 1), (y_lo, -1)):
-        draw.polygon([(xa, y - s * 0.012 * n), (xa - head * 0.75, y + s * (head + 0.01 * n)),
-                      (xa + head * 0.75, y + s * (head + 0.01 * n))], fill=halo)
-    draw.line([(xa, y_lo - head * 0.8), (xa, y_hi + head * 0.8)], fill=white, width=int(0.012 * n))
+    draw.line([(xa, y_lo - head * 0.8), (xa, y_hi + head * 0.8)], fill=white, width=int(0.011 * n))
     for y, s in ((y_hi, 1), (y_lo, -1)):
         draw.polygon([(xa, y), (xa - head * 0.5, y + s * head), (xa + head * 0.5, y + s * head)], fill=white)
 
