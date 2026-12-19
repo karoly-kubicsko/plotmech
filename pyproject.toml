@@ -16,8 +16,7 @@ app = ["PySide6>=6.6", "pyobjc-framework-Cocoa; sys_platform == 'darwin'"]
 
 [project.scripts]
 plotmech = "plotmech.cli:main"
-gibbsapp = "gibbsapp.gui:main"
-gibbsapp-cli = "gibbsapp.cli:main"
+gibbsapp = "gibbsapp.main:main"
 
 [tool.setuptools]
 packages = ["plotmech", "gibbsapp"]

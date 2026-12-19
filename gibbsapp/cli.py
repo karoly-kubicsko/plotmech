@@ -1,7 +1,7 @@
-"""Command line: build the PDF (or the .tex) of one sheet without the GUI.
+"""gibbsapp build: the PDF (or the .tex) of a workbook without the window.
 
-    gibbsapp-cli data.xlsx                    -> data.pdf (first sheet)
-    gibbsapp-cli data.ods --sheet Sheet2 -o fig.pdf --tex fig.tex
+    gibbsapp build data.xlsx                    -> data.pdf (first sheet)
+    gibbsapp build data.ods --sheet Sheet2 -o fig.pdf --tex fig.tex
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from .workbook import load
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="gibbsapp-cli", description=__doc__,
+    ap = argparse.ArgumentParser(prog="gibbsapp build", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("input")
     ap.add_argument("--sheet", help="sheet name (default: first)")
@@ -46,7 +46,7 @@ def main(argv=None) -> int:
             print(f"wrote {out}")
         return 0
     except (SheetError, LatexError, ValueError, FileNotFoundError) as exc:
-        print(f"gibbsapp-cli: {exc}", file=sys.stderr)
+        print(f"gibbsapp build: {exc}", file=sys.stderr)
         return 2
 
 
