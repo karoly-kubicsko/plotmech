@@ -8,7 +8,7 @@ import uuid
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, QTimer, Signal, QUrl
-from PySide6.QtGui import QAction, QColor, QPalette, QDesktopServices, QFont, QKeySequence
+from PySide6.QtGui import QAction, QIcon, QColor, QPalette, QDesktopServices, QFont, QKeySequence
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout, QFrame,
     QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox,
@@ -937,6 +937,9 @@ def main(argv=None) -> int:
     app = QApplication(argv)
     app.setApplicationName("Gibbs Profile")
     app.setApplicationVersion(__version__)
+    icon = Path(__file__).resolve().parent / "resources" / "AppIcon.png"
+    if icon.exists():             # window / task-bar icon (Linux); macOS uses the .icns
+        app.setWindowIcon(QIcon(str(icon)))
     win = MainWindow(argv[1] if len(argv) > 1 else None)
     win.show()
     glass = apply_native_glass(win)

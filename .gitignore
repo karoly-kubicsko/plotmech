@@ -5,3 +5,5 @@ build/
 examples/*.pdf
 examples/*.svg
 .build-venv/
+dist/
+*.spec
