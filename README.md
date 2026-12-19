@@ -24,7 +24,7 @@ The three programs are installed separately:
 | Program | How it is installed | Contains the others? |
 |---|---|---|
 | Gibbs Profile | built once into a stand-alone app (`Gibbs Profile.app` on macOS, a program folder on Linux) by `packaging/build_app.sh` | no: it bundles only its own code, Python and Qt |
-| plotmech and plotMech.py | one Python package, installed with `pip` into a virtual environment `.venv` in the cloned folder | plotMech.py *is* part of plotmech: one install gives both |
+| plotmech, plotMech.py and `gibbsapp-cli` | one Python package, installed with `pip` into a virtual environment `.venv` in the cloned folder | one install gives all three command-line tools; `gibbsapp-cli` (Gibbs Profile without the window) needs no Qt |
 
 Both use the same cloned folder, and either can be installed without the
 other. Python ≥ 3.9 is required. LaTeX is required for Gibbs Profile and
@@ -112,7 +112,8 @@ alias plotMech="$HOME/Documents/plotmech/.venv/bin/python $HOME/Documents/plotme
 ```
 
 Then `plotmech render my_reaction.yaml` and `plotMech mech.ods` work in any
-folder. The install is *editable*: `git -C ~/Documents/plotmech pull` updates
+folder. `gibbsapp-cli` is installed the same way (`~/Documents/plotmech/.venv/bin/gibbsapp-cli`;
+alias it like `plotmech` if you want). The install is *editable*: `git -C ~/Documents/plotmech pull` updates
 both immediately. Keep `.venv` when cleaning up after an app build (only
 `.build-venv`, `build` and `dist` can be deleted).
 
