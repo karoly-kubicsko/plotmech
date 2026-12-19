@@ -1,5 +1,7 @@
 # plotmech: Gibbs free-energy profiles without post-editing
 
+<img src="Icon/AppIcon.png" alt="Gibbs Profile app icon" width="256">
+
 This repository contains three programs that draw Gibbs free-energy profiles
 with every label and value already in its place, so the figures no longer
 need manual editing in Inkscape.
@@ -192,6 +194,7 @@ Type=Application
 Name=Gibbs Profile
 Comment=Gibbs free-energy diagrams from a spreadsheet
 Exec="$HOME/.local/opt/gibbs-profile/Gibbs Profile" %f
+Icon=$HOME/.local/opt/gibbs-profile/_internal/gibbsapp/resources/AppIcon.png
 Terminal=false
 Categories=Science;Education;
 EOF
@@ -321,6 +324,22 @@ the original figure. If a single label still needs a manual change, use
   added only when a sheet has its own settings or manual LaTeX.
 * Saving rewrites the whole file from the app's data: formatting, charts or
   other content added in Excel, LibreOffice or Numbers is not kept.
+
+### Icon
+
+The app icon (top of this page) shows a free-energy profile with a ΔG‡ arrow.
+It is drawn by `Icon/make_icon.py` (Pillow, NumPy), which writes
+`Icon/AppIcon.png`, `Icon/AppIcon.icns` (macOS) and the window icon
+`gibbsapp/resources/AppIcon.png` (Linux). The previous icon (PyInstaller's
+default) is kept in `Icon/previous/`; to build the app with it:
+
+```bash
+GIBBS_ICON=previous bash ~/Documents/plotmech/packaging/build_app.sh
+```
+
+macOS may keep showing the old icon of an installed app for a while (icon
+cache); `touch "/Applications/Gibbs Profile.app"` or logging out and in again
+refreshes it.
 
 ### Look
 

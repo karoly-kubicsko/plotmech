@@ -9,6 +9,7 @@
 # LaTeX (MacTeX / TeX Live) is NOT bundled; it must be installed separately.
 #
 # Override the interpreter with:  PYTHON=/path/to/python3 packaging/build_app.sh
+# Use the previous icon (PyInstaller's default) with:  GIBBS_ICON=previous packaging/build_app.sh
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -39,6 +40,12 @@ echo "==> Installing Gibbs Profile and PyInstaller (this downloads a few hundred
 # only published as source, so it is the single exception.
 "$VPY" -m pip install --quiet --only-binary=:all: --no-binary=odfpy ".[app]" pyinstaller
 
+if [ "${GIBBS_ICON:-}" = "previous" ]; then
+    ICON="$ROOT/Icon/previous/AppIcon.icns"
+else
+    ICON="$ROOT/Icon/AppIcon.icns"
+fi
+
 echo "==> Building the application"
 "$VPY" -m PyInstaller --noconfirm --clean --windowed --name "Gibbs Profile" \
     --collect-submodules gibbsapp \
@@ -46,6 +53,8 @@ echo "==> Building the application"
     --hidden-import odf --hidden-import openpyxl \
     --exclude-module tkinter --exclude-module matplotlib \
     --osx-bundle-identifier org.plotmech.gibbsprofile \
+    --icon "$ICON" \
+    --collect-data gibbsapp \
     packaging/launch.py
 
 if [ "$(uname)" = "Darwin" ]; then
